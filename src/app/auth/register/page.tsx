@@ -1,26 +1,28 @@
 "use client"
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { companyRegisterSchema } from '@/lib/validations'
 import { useToast } from '@/components/ui/toaster'
 import { FileUpload } from '@/components/upload/file-upload'
+import { ShieldCheck, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
 
 const schema = companyRegisterSchema.extend({
   tradeLicenceUrl: z.string().optional(),
 })
 
 export default function RegisterPage() {
+  const router = useRouter()
   const { toast } = useToast()
   const [tradeLicenceUrl, setTradeLicenceUrl] = useState<string>('')
-  const [isUploading, setIsUploading] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const {
     register,
@@ -28,11 +30,12 @@ export default function RegisterPage() {
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
+    defaultValues: { type: 'BUYER' },
   })
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
-      setIsUploading(true)
+      setIsSubmitting(true)
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -47,7 +50,7 @@ export default function RegisterPage() {
           title: 'Registration submitted',
           description: 'Your company is pending verification. An admin will review your application.',
         })
-        window.location.href = '/auth/login'
+        router.push('/auth/login')
       } else {
         const err = await res.json()
         toast({
@@ -61,86 +64,103 @@ export default function RegisterPage() {
         description: 'Something went wrong. Try again.',
       })
     } finally {
-      setIsUploading(false)
+      setIsSubmitting(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted px-4 py-8">
-      <Card className="w-full md:w-[600px]">
-        <CardHeader>
-          <CardTitle>Register your company</CardTitle>
-          <CardDescription>
-            Create a new company account. It will be reviewed by a platform admin before activation.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
-            <div className="grid grid-cols-1 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="type">Company type</Label>
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-background/85 backdrop-blur-xl sticky top-0 z-30">
+        <div className="container mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
+          <Link href="/" className="flex items-center gap-2.5 no-underline hover:no-underline">
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <span className="font-bold text-base tracking-tight text-foreground">TAF Procurement</span>
+          </Link>
+          <p className="text-sm text-muted-foreground">
+            Already registered?{' '}
+            <Link href="/auth/login" className="font-semibold text-primary">
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </header>
+
+      <main className="container mx-auto max-w-3xl px-4 py-10">
+        <div className="mb-8 text-center">
+          <h1 className="text-3xl font-bold tracking-tight">Register your company</h1>
+          <p className="text-sm text-muted-foreground mt-2 max-w-lg mx-auto">
+            Create your buyer or supplier workspace. A platform admin will review your trade licence before activation.
+          </p>
+        </div>
+
+        <div className="rounded-2xl border bg-card p-6 sm:p-8 shadow-sm">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="type">Company type*</Label>
                 <select
                   id="type"
-                  defaultValue="BUYER"
                   {...register('type')}
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="BUYER">Buying company</option>
                   <option value="SUPPLIER">Supplier / manufacturer</option>
                 </select>
-                {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
+                {errors.type && <p className="text-xs text-destructive">{errors.type.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="name">Company name*</Label>
-                <Input id="name" placeholder="Acme Trading LLC" {...register('name')} />
-                {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
+                <Input id="name" placeholder="Acme Trading LLC" className="h-11 rounded-xl" {...register('name')} />
+                {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="tin">Tax ID (TIN)*</Label>
-                <Input id="tin" placeholder="Digits only" {...register('tin')} />
-                {errors.tin && <p className="text-sm text-destructive">{errors.tin.message}</p>}
+                <Input id="tin" placeholder="Digits only" className="h-11 rounded-xl" {...register('tin')} />
+                {errors.tin && <p className="text-xs text-destructive">{errors.tin.message}</p>}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="email">Email*</Label>
-                <Input id="email" type="email" placeholder="admin@company.com" {...register('email')} />
-                {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-              </div>
-
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="contactName">Contact person*</Label>
-                <Input id="contactName" placeholder="John Doe" {...register('contactName')} />
-                {errors.contactName && <p className="text-sm text-destructive">{errors.contactName.message}</p>}
+                <Input id="contactName" placeholder="Full name" className="h-11 rounded-xl" {...register('contactName')} />
+                {errors.contactName && <p className="text-xs text-destructive">{errors.contactName.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="phone">Phone (with country code)*</Label>
-                <Input id="phone" placeholder="+251 911 000 000" {...register('phone')} />
-                {errors.phone && <p className="text-sm text-destructive">{errors.phone.message}</p>}
+                <Input id="phone" placeholder="+251 911 000 000" className="h-11 rounded-xl" {...register('phone')} />
+                {errors.phone && <p className="text-xs text-destructive">{errors.phone.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="city">City*</Label>
-                <Input id="city" placeholder="Addis Ababa" {...register('city')} />
-                {errors.city && <p className="text-sm text-destructive">{errors.city.message}</p>}
+                <Input id="city" placeholder="Addis Ababa" className="h-11 rounded-xl" {...register('city')} />
+                {errors.city && <p className="text-xs text-destructive">{errors.city.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="address">Address*</Label>
-                <Input id="address" placeholder="Street, building, floor" {...register('address')} />
-                {errors.address && <p className="text-sm text-destructive">{errors.address.message}</p>}
+                <Input id="address" placeholder="Street, building, floor" className="h-11 rounded-xl" {...register('address')} />
+                {errors.address && <p className="text-xs text-destructive">{errors.address.message}</p>}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Admin email*</Label>
+                <Input id="email" type="email" placeholder="admin@company.com" className="h-11 rounded-xl" {...register('email')} />
+                {errors.email && <p className="text-xs text-destructive">{errors.email.message}</p>}
+              </div>
+
+              <div className="space-y-1.5">
                 <Label htmlFor="password">Password (8+ chars)*</Label>
-                <Input id="password" type="password" {...register('password')} />
-                {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+                <Input id="password" type="password" placeholder="••••••••" className="h-11 rounded-xl" {...register('password')} />
+                {errors.password && <p className="text-xs text-destructive">{errors.password.message}</p>}
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="tradeLicence">Trade licence document*</Label>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Trade licence document</Label>
                 <FileUpload
                   accept=".pdf,.jpg,.jpeg,.png"
                   maxSizeMB={5}
@@ -148,33 +168,39 @@ export default function RegisterPage() {
                   folder="licences"
                   onUpload={(result) => setTradeLicenceUrl(result.url)}
                 />
-                {errors.tradeLicenceUrl && <p className="text-sm text-destructive">{errors.tradeLicenceUrl.message}</p>}
-                {!tradeLicenceUrl && (
-                  <p className="text-xs text-muted-foreground">
-                    Upload your trade licence (PDF, JPG, or PNG, max 5 MB)
+                {tradeLicenceUrl && (
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Document attached successfully
                   </p>
                 )}
               </div>
             </div>
 
-            <p className="text-xs text-muted-foreground">
-              A platform admin will call your contact to verify your details before activation.
-            </p>
+            <div className="rounded-xl bg-muted/60 px-4 py-3 text-xs text-muted-foreground">
+              A platform admin will verify your company details and trade licence before activation.
+            </div>
 
-            <Button type="submit" className="w-full" disabled={isUploading}>
-              {isUploading ? 'Submitting...' : 'Register company'}
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full h-12 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-95 shadow-sm shadow-blue-600/20 font-semibold gap-2"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Submitting registration...
+                </>
+              ) : (
+                <>
+                  Register company
+                  <ArrowRight className="h-4 w-4" />
+                </>
+              )}
             </Button>
           </form>
-        </CardContent>
-        <CardFooter>
-          <p className="text-sm text-center">
-            Already have an account?{' '}
-            <Link href="/auth/login" className="text-primary">
-              Sign in
-            </Link>
-          </p>
-        </CardFooter>
-      </Card>
+        </div>
+      </main>
     </div>
   )
 }

@@ -307,7 +307,7 @@ export default function TMAPage() {
             </div>
             <div className="min-w-0">
               <p className="text-sm font-bold leading-tight truncate">
-                {company?.name || 'Procurement'}
+                {company?.name || 'TAF Procurement'}
               </p>
               <p className="text-[11px] text-muted-foreground leading-tight">
                 {platformUser ? 'Mini App Workspace' : 'B2B Procurement'}
@@ -348,19 +348,22 @@ export default function TMAPage() {
         {!platformUser ? (
           <div className="space-y-4">
             {/* Hero Banner */}
-            <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-5 text-white shadow-sm">
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium mb-3">
-                <Send className="h-3 w-3" />
-                Telegram Mini App
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-5 text-white shadow-md">
+              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
+              <div className="relative">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium mb-3">
+                  <Send className="h-3 w-3" />
+                  Telegram Mini App
+                </div>
+                <h1 className="text-xl font-bold tracking-tight">
+                  {tgUser?.first_name
+                    ? `Welcome, ${tgUser.first_name}`
+                    : 'TAF Procurement'}
+                </h1>
+                <p className="text-sm text-blue-100 mt-1">
+                  Manage verified companies, team roles, and live procurement activity right from Telegram.
+                </p>
               </div>
-              <h1 className="text-xl font-bold tracking-tight">
-                {tgUser?.first_name
-                  ? `Welcome, ${tgUser.first_name}`
-                  : 'Procurement Platform'}
-              </h1>
-              <p className="text-sm text-blue-100 mt-1">
-                Manage verified companies, team roles, and live procurement activity right from Telegram.
-              </p>
             </div>
 
             {hasInitData && tgUser ? (
@@ -559,8 +562,9 @@ export default function TMAPage() {
         ) : tab === 'home' ? (
           <div className="space-y-4">
             {/* Greeting & Status Banner */}
-            <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-5 text-white shadow-sm">
-              <div className="flex items-start justify-between gap-3">
+            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-5 text-white shadow-md">
+              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
+              <div className="relative flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs text-blue-100">Welcome back</p>
                   <h1 className="text-xl font-bold tracking-tight mt-0.5">
