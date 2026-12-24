@@ -4,6 +4,7 @@ async function main() {
   const token = process.env.TELEGRAM_BOT_TOKEN
   const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL
   const secret = process.env.TELEGRAM_BOT_SECRET
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'
 
   if (!token) {
     console.error('❌ TELEGRAM_BOT_TOKEN not set')
@@ -18,13 +19,24 @@ async function main() {
   try {
     // Set bot commands
     await bot.telegram.setMyCommands([
-      { command: 'start', description: 'Start the bot and link your account' },
+      { command: 'start', description: 'Start the bot and open Mini App' },
       { command: 'link', description: 'Link your Telegram to your account' },
       { command: 'status', description: 'Check your linking status' },
       { command: 'unlink', description: 'Disconnect your Telegram account' },
       { command: 'help', description: 'Show help message' },
+      { command: 'app', description: 'Open Procurement Mini App' },
     ])
     console.log('✅ Bot commands set')
+
+    // Set menu button to open Mini App
+    await bot.telegram.setChatMenuButton({
+      menuButton: {
+        type: 'web_app',
+        text: 'Procurement App',
+        web_app: { url: `${appUrl}/tma` },
+      },
+    })
+    console.log('✅ Menu button set to open Mini App')
 
     // Delete any existing webhook
     await bot.telegram.deleteWebhook()
@@ -46,6 +58,8 @@ async function main() {
     console.log(`✅ Bot: @${me.username} (${me.first_name})`)
 
     console.log('\n🎉 Telegram bot setup complete!')
+    console.log(`📱 Mini App URL: ${appUrl}/tma`)
+    console.log(`🤖 Bot: @${me.username}`)
     process.exit(0)
   } catch (error) {
     console.error('❌ Setup failed:', error)
