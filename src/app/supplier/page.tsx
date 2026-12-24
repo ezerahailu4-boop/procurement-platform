@@ -1,43 +1,220 @@
 "use client"
 
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useSession } from '@/hooks/use-session'
+import { useToast } from '@/components/ui/toaster'
+import { FileUpload } from '@/components/upload/file-upload'
+import { CheckCircle2, AlertTriangle } from 'lucide-react'
+
+interface Category {
+  id: string
+  name: string
+  active: boolean
+}
 
 export default function SupplierPage() {
+  const { user } = useSession()
+  const { toast } = useToast()
+  const [isSupplier, setIsSupplier] = useState<boolean | null>(null)
+  const [profile, setProfile] = useState<any>(null)
+  const [categories, setCategories] = useState<Category[]>([])
+  const [loading, setLoading] = useState(true)
+  const [logoUrl, setLogoUrl] = useState('')
+
+  const [formData, setFormData] = useState({
+    categoryIds: [] as string[],
+    proformaPrefix: 'PI' as 'PI' | 'PF' | 'PFI' | 'QT' | 'QUO',
+    deliveryOffered: false,
+    freeDeliveryAbove: '',
+    deliveryFee: '',
+    paymentTerm: 'BEFORE_DELIVERY' as 'BEFORE_DELIVERY' | 'AFTER_DELIVERY',
+  })
+
+  useEffect(() => {
+    fetchProfile()
+    fetchCategories()
+  }, [])
+
+  const fetchProfile = async () => {
+    try {
+      const res = await fetch('/api/supplier')
+      if (res.ok) {
+        const data = await res.json()
+        setProfile(data)
+        if (data) {
+          setFormData({
+            categoryIds: data.categories ? data.categories.split(',') : [],
+            proformaPrefix: data.proformaPrefix,
+            deliveryOffered: data.deliveryOffered,
+            freeDeliveryAbove: data.freeDeliveryAbove?.toString() || '',
+            deliveryFee: data.deliveryFee?.toString() || '',
+            paymentTerm: data.paymentTerm,
+          })
+          setLogoUrl(data.logoUrl || '')
+        }
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Failed to load supplier profile' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchCategories = async () => {
+    try {
+      const res = await fetch('/api/categories')
+      if (res.ok) {
+        const data = await res.json()
+        setCategories(data)
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Failed to load categories' })
+    }
+  }
+
+  const handleSave = async () => {
+    try {
+      const res = await fetch('/api/supplier', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...formData,
+          logoUrl: logoUrl || undefined,
+        }),
+      })
+
+      if (res.ok) {
+        const result = await res.json()
+        toast({ title: 'Success', description: result.message })
+        setProfile(result.profile)
+      } else {
+        const err = await res.json()
+        toast({ title: 'Error', description: err.error || 'Failed to save profile' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong' })
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="flex flex-col items-center gap-3">
+          <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
+          <p className="text-muted-foreground">Loading supplier profile...</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (isSupplier === false) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
+        <Card className="w-full max-w-md text-center">
+          <CardHeader>
+            <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
+            <CardTitle>Not a Supplier Account</CardTitle>
+            <CardDescription>
+              This page is only available for supplier companies. Your company is registered as a buyer.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button variant="outline" onClick={() => window.location.href = '/dashboard'}>
+              Back to Dashboard
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">Supplier Profile</h1>
-        <p className="text-muted-foreground">
-          Complete your supplier profile so buyers can find and contact you.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight">Supplier Profile</h1>
+          <p className="text-muted-foreground">
+            Complete your supplier profile so buyers can find and contact you.
+          </p>
+        </div>
+        <Button onClick={handleSave}>
+          <CheckCircle2 className="h-4 w-4 mr-2" />
+          Save Profile
+        </Button>
       </div>
 
-      <Card className="w-full md:w-[560px]">
+      <Card className="w-full md:w-[600px]">
         <CardHeader>
           <CardTitle>Company Details</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="space-y-2">
-            <Label>Categories</Label>
-            <Select defaultValue="2">
-              <SelectTrigger>
-                <SelectValue placeholder="Select categories" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="1">Food & Beverages</SelectItem>
-                <SelectItem value="2">Textiles</SelectItem>
-                <SelectItem value="3">Electronics</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label>Logo</Label>
+            <FileUpload
+              accept=".png,.jpg,.jpeg"
+              maxSizeMB={2}
+              imageOnly={true}
+              onUpload={(result) => setLogoUrl(result.url)}
+            />
+            {logoUrl && (
+              <div className="mt-3 flex items-center gap-3">
+                <img
+                  src={logoUrl}
+                  alt="Logo preview"
+                  className="h-12 w-12 rounded object-cover border"
+                />
+                <span className="text-xs text-muted-foreground">Logo uploaded</span>
+              </div>
+            )}
+            <p className="text-xs text-muted-foreground">
+              PNG or JPG, max 2 MB. Shown at first log-in after approval and in Settings.
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Categories*</Label>
+            <div className="grid grid-cols-2 gap-2">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => {
+                    const isSelected = formData.categoryIds.includes(cat.id)
+                    setFormData({
+                      ...formData,
+                      categoryIds: isSelected
+                        ? formData.categoryIds.filter((cid) => cid !== cat.id)
+                        : [...formData.categoryIds, cat.id],
+                    })
+                  }}
+                  className={`flex items-center justify-between p-3 rounded border text-sm transition-colors ${
+                    formData.categoryIds.includes(cat.id)
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-background text-muted-foreground border-input hover:bg-muted'
+                  }`}
+                >
+                  <span>{cat.name}</span>
+                  {formData.categoryIds.includes(cat.id) && (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Select one or more categories you supply.
+            </p>
           </div>
 
           <div className="space-y-2">
             <Label>Proforma invoice prefix</Label>
-            <Select defaultValue="PI">
+            <Select
+              value={formData.proformaPrefix}
+              onValueChange={(val) => setFormData({ ...formData, proformaPrefix: val as any })}
+            >
               <SelectTrigger>
                 <SelectValue placeholder="PI" />
               </SelectTrigger>
@@ -49,36 +226,59 @@ export default function SupplierPage() {
                 <SelectItem value="QUO">QUO</SelectItem>
               </SelectContent>
             </Select>
+            <p className="text-xs text-muted-foreground">
+              Choose from list, no typing. Max 15 characters. Default: PI.
+            </p>
           </div>
 
           <div className="space-y-2">
-            <Label>Delivery offered</Label>
-            <Select defaultValue="no">
+            <Label className="flex items-center gap-2">
+              Delivery offered
+              <input
+                type="checkbox"
+                checked={formData.deliveryOffered}
+                onChange={(e) =>
+                  setFormData({ ...formData, deliveryOffered: e.target.checked })
+                }
+                className="rounded border-primary"
+              />
+            </Label>
+            {formData.deliveryOffered && (
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Free delivery above (ETB)</Label>
+                  <Input
+                    type="number"
+                    value={formData.freeDeliveryAbove}
+                    onChange={(e) =>
+                      setFormData({ ...formData, freeDeliveryAbove: e.target.value })
+                    }
+                    placeholder="0"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Delivery fee (ETB)</Label>
+                  <Input
+                    type="number"
+                    value={formData.deliveryFee}
+                    onChange={(e) =>
+                      setFormData({ ...formData, deliveryFee: e.target.value })
+                    }
+                    placeholder="0"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Payment term*</Label>
+            <Select
+              value={formData.paymentTerm}
+              onValueChange={(val) => setFormData({ ...formData, paymentTerm: val as any })}
+            >
               <SelectTrigger>
-                <SelectValue placeholder="No" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Yes</SelectItem>
-                <SelectItem value="no">No</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Free delivery above (ETB)</Label>
-            <Input type="number" placeholder="0" />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Delivery fee (ETB)</Label>
-            <Input type="number" placeholder="0" />
-          </div>
-
-          <div className="space-y-2">
-            <Label>Payment term</Label>
-            <Select defaultValue="BEFORE_DELIVERY">
-              <SelectTrigger>
-                <SelectValue placeholder="Before delivery" />
+                <SelectValue placeholder="Select payment term" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="BEFORE_DELIVERY">Before delivery</SelectItem>
@@ -86,10 +286,40 @@ export default function SupplierPage() {
               </SelectContent>
             </Select>
           </div>
-
-          <Button className="w-full">Save profile</Button>
         </CardContent>
       </Card>
+
+      {profile && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Current Profile Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <p className="text-xs text-muted-foreground">Categories</p>
+                <p className="font-medium">
+                  {profile.categories ? profile.categories.split(',').join(', ') : '—'}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Proforma prefix</p>
+                <p className="font-medium">{profile.proformaPrefix}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Payment term</p>
+                <p className="font-medium">{profile.paymentTerm}</p>
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Delivery</p>
+                <p className="font-medium">
+                  {profile.deliveryOffered ? 'Yes' : 'No'}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
     </div>
   )
 }

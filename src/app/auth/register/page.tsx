@@ -1,5 +1,6 @@
 "use client"
 
+import { useState } from 'react'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,23 +11,35 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { companyRegisterSchema } from '@/lib/validations'
 import { useToast } from '@/components/ui/toaster'
+import { FileUpload } from '@/components/upload/file-upload'
+
+const schema = companyRegisterSchema.extend({
+  tradeLicenceUrl: z.string().optional(),
+})
 
 export default function RegisterPage() {
   const { toast } = useToast()
+  const [tradeLicenceUrl, setTradeLicenceUrl] = useState<string>('')
+  const [isUploading, setIsUploading] = useState(false)
+
   const {
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<z.infer<typeof companyRegisterSchema>>({
-    resolver: zodResolver(companyRegisterSchema),
+  } = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
   })
 
-  const onSubmit = async (data: z.infer<typeof companyRegisterSchema>) => {
+  const onSubmit = async (data: z.infer<typeof schema>) => {
     try {
+      setIsUploading(true)
       const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          ...data,
+          tradeLicenceUrl: tradeLicenceUrl || undefined,
+        }),
       })
 
       if (res.ok) {
@@ -47,12 +60,14 @@ export default function RegisterPage() {
         title: 'Error',
         description: 'Something went wrong. Try again.',
       })
+    } finally {
+      setIsUploading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted px-4">
-      <Card className="w-full md:w-[520px]">
+    <div className="flex min-h-screen items-center justify-center bg-muted px-4 py-8">
+      <Card className="w-full md:w-[600px]">
         <CardHeader>
           <CardTitle>Register your company</CardTitle>
           <CardDescription>
@@ -60,7 +75,7 @@ export default function RegisterPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
             <div className="grid grid-cols-1 gap-4">
               <div className="space-y-2">
                 <Label htmlFor="type">Company type</Label>
@@ -73,17 +88,13 @@ export default function RegisterPage() {
                   <option value="BUYER">Buying company</option>
                   <option value="SUPPLIER">Supplier / manufacturer</option>
                 </select>
-                {errors.type && (
-                  <p className="text-sm text-destructive">{errors.type.message}</p>
-                )}
+                {errors.type && <p className="text-sm text-destructive">{errors.type.message}</p>}
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="name">Company name*</Label>
                 <Input id="name" placeholder="Acme Trading LLC" {...register('name')} />
-                {errors.name && (
-                  <p className="text-sm text-destructive">{errors.name.message}</p>
-                )}
+                {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
               </div>
 
               <div className="space-y-2">
@@ -101,9 +112,7 @@ export default function RegisterPage() {
               <div className="space-y-2">
                 <Label htmlFor="contactName">Contact person*</Label>
                 <Input id="contactName" placeholder="John Doe" {...register('contactName')} />
-                {errors.contactName && (
-                  <p className="text-sm text-destructive">{errors.contactName.message}</p>
-                )}
+                {errors.contactName && <p className="text-sm text-destructive">{errors.contactName.message}</p>}
               </div>
 
               <div className="space-y-2">
@@ -121,26 +130,38 @@ export default function RegisterPage() {
               <div className="space-y-2">
                 <Label htmlFor="address">Address*</Label>
                 <Input id="address" placeholder="Street, building, floor" {...register('address')} />
-                {errors.address && (
-                  <p className="text-sm text-destructive">{errors.address.message}</p>
-                )}
+                {errors.address && <p className="text-sm text-destructive">{errors.address.message}</p>}
               </div>
 
               <div className="space-y-2">
                 <Label htmlFor="password">Password (8+ chars)*</Label>
                 <Input id="password" type="password" {...register('password')} />
-                {errors.password && (
-                  <p className="text-sm text-destructive">{errors.password.message}</p>
+                {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="tradeLicence">Trade licence document*</Label>
+                <FileUpload
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  maxSizeMB={5}
+                  imageOnly={false}
+                  onUpload={(result) => setTradeLicenceUrl(result.url)}
+                />
+                {errors.tradeLicenceUrl && <p className="text-sm text-destructive">{errors.tradeLicenceUrl.message}</p>}
+                {!tradeLicenceUrl && (
+                  <p className="text-xs text-muted-foreground">
+                    Upload your trade licence (PDF, JPG, or PNG, max 5 MB)
+                  </p>
                 )}
               </div>
             </div>
 
             <p className="text-xs text-muted-foreground">
-              You'll need to upload your trade licence and other documents during verification. A platform admin will call your contact to verify.
+              A platform admin will call your contact to verify your details before activation.
             </p>
 
-            <Button type="submit" className="w-full">
-              Register company
+            <Button type="submit" className="w-full" disabled={isUploading}>
+              {isUploading ? 'Submitting...' : 'Register company'}
             </Button>
           </form>
         </CardContent>

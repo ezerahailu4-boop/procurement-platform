@@ -1,0 +1,412 @@
+"use client"
+
+import { useState } from 'react'
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useSession } from '@/hooks/use-session'
+import { useToast } from '@/components/ui/toaster'
+import { FileUpload } from '@/components/upload/file-upload'
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '@/components/ui/tabs'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import {
+  Mail,
+  Phone,
+  Lock,
+  PhoneIcon,
+  ShieldAlert,
+  RefreshCw,
+  User,
+  Building2,
+  CheckCircle2,
+} from 'lucide-react'
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters'),
+})
+
+const changePinSchema = z.object({
+  currentPin: z.string().length(6, 'Current PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
+  newPin: z.string().length(6, 'New PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
+})
+
+export default function SettingsPage() {
+  const { user, logout } = useSession()
+  const { toast } = useToast()
+  const [activeTab, setActiveTab] = useState('profile')
+  const [isLoading, setIsLoading] = useState(false)
+
+  const passwordForm = useForm<z.infer<typeof changePasswordSchema>>({
+    resolver: zodResolver(changePasswordSchema),
+    defaultValues: { currentPassword: '', newPassword: '' },
+  })
+
+  const pinForm = useForm<z.infer<typeof changePinSchema>>({
+    resolver: zodResolver(changePinSchema),
+    defaultValues: { currentPin: '', newPin: '' },
+  })
+
+  const handlePasswordChange = async (data: z.infer<typeof changePasswordSchema>) => {
+    setIsLoading(true)
+    try {
+      const res = await fetch('/api/auth/change-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (res.ok) {
+        toast({ title: 'Success', description: 'Password changed successfully' })
+        passwordForm.reset()
+      } else {
+        const err = await res.json()
+        toast({ title: 'Error', description: err.error || 'Failed to change password' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePinChange = async (data: z.infer<typeof changePinSchema>) => {
+    setIsLoading(true)
+    try {
+      const res = await fetch('/api/auth/change-pin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (res.ok) {
+        toast({ title: 'Success', description: 'PIN changed successfully' })
+        pinForm.reset()
+      } else {
+        const err = await res.json()
+        toast({ title: 'Error', description: err.error || 'Failed to change PIN' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handleRegenerateTelegram = async () => {
+    if (!user) return
+    try {
+      const res = await fetch('/api/telegram', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId: user.id }),
+      })
+      if (res.ok) {
+        const result = await res.json()
+        toast({
+          title: 'New Telegram Code',
+          description: `Code: ${result.telegramCode}. Send it to the Telegram bot to link your account.`,
+        })
+      } else {
+        const err = await res.json()
+        toast({ title: 'Error', description: err.error || 'Failed to regenerate code' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong' })
+    }
+  }
+
+  const handleLogout = () => {
+    logout()
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+        <p className="text-muted-foreground">
+          Manage your account, security, and preferences
+        </p>
+      </div>
+
+      <Tabs
+        value={activeTab}
+        onValueChange={setActiveTab}
+        className="w-full max-w-2xl"
+      >
+        <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="profile" className="text-sm">
+            <User className="h-4 w-4 mr-2" /> Profile
+          </TabsTrigger>
+          <TabsTrigger value="security" className="text-sm">
+            <ShieldAlert className="h-4 w-4 mr-2" /> Security
+          </TabsTrigger>
+          <TabsTrigger value="telegram" className="text-sm">
+            <PhoneIcon className="h-4 w-4 mr-2" /> Telegram
+          </TabsTrigger>
+          <TabsTrigger value="company" className="text-sm">
+            <Building2 className="h-4 w-4 mr-2" /> Company
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="profile" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Personal Information</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <Label>Full name</Label>
+                  <Input defaultValue={user?.fullName} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input type="email" defaultValue={user?.email} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Role</Label>
+                  <Input defaultValue={user?.role} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telegram linked</Label>
+                  <Input
+                    type="text"
+                    defaultValue={user?.telegramLinked ? 'Yes' : 'No'}
+                    disabled
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Profile Picture</CardTitle>
+              <CardDescription>
+                Upload your profile picture or company logo
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FileUpload
+                accept=".png,.jpg,.jpeg"
+                maxSizeMB={2}
+                imageOnly={true}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="security" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Change Password</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form onSubmit={passwordForm.handleSubmit(handlePasswordChange)}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Current password</Label>
+                    <Input
+                      type="password"
+                      {...passwordForm.register('currentPassword')}
+                    />
+                    {passwordForm.formState.errors.currentPassword && (
+                      <p className="text-sm text-destructive">
+                        {passwordForm.formState.errors.currentPassword.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>New password</Label>
+                    <Input
+                      type="password"
+                      {...passwordForm.register('newPassword')}
+                    />
+                    {passwordForm.formState.errors.newPassword && (
+                      <p className="text-sm text-destructive">
+                        {passwordForm.formState.errors.newPassword.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full"
+                >
+                  {isLoading ? 'Changing...' : 'Change Password'}
+                </Button>
+              </form>
+              <p className="text-xs text-muted-foreground">
+                Password must be at least 8 characters. Five wrong attempts lock the account for 15 minutes.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Change PIN</CardTitle>
+              <CardDescription>
+                PIN is used for signing documents on the website and Telegram bot
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <form onSubmit={pinForm.handleSubmit(handlePinChange)}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Current PIN</Label>
+                    <Input
+                      type="password"
+                      maxLength={6}
+                      {...pinForm.register('currentPin')}
+                    />
+                    {pinForm.formState.errors.currentPin && (
+                      <p className="text-sm text-destructive">
+                        {pinForm.formState.errors.currentPin.message}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-2">
+                    <Label>New PIN</Label>
+                    <Input
+                      type="password"
+                      maxLength={6}
+                      {...pinForm.register('newPin')}
+                    />
+                    {pinForm.formState.errors.newPin && (
+                      <p className="text-sm text-destructive">
+                        {pinForm.formState.errors.newPin.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                <Button
+                  type="submit"
+                  disabled={isLoading}
+                  className="w-full"
+                >
+                  {isLoading ? 'Changing...' : 'Change PIN'}
+                </Button>
+              </form>
+              <p className="text-xs text-muted-foreground">
+                PIN must be exactly 6 digits. Required for signers and selectors.
+              </p>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="telegram" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Telegram Linking</CardTitle>
+              <CardDescription>
+                Link your Telegram account to receive notifications through the bot
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-medium">{user?.fullName}</h3>
+                  <p className="text-sm text-muted-foreground">
+                    {user?.telegramLinked ? 'Connected to Telegram' : 'Not connected'}
+                  </p>
+                </div>
+                <Button
+                  onClick={handleRegenerateTelegram}
+                  disabled={!user?.telegramLinked}
+                >
+                  {user?.telegramLinked ? 'Regenerate Code' : 'Get Code'}
+                  <RefreshCw className="h-4 w-4 ml-2" />
+                </Button>
+              </div>
+              {!user?.telegramLinked && (
+                <div className="rounded-lg border border-info/20 bg-info/5 p-4">
+                  <div className="flex items-start gap-3">
+                    <div className="h-6 w-6 rounded-full bg-info flex items-center justify-center text-info-foreground">
+                      <i>🤖</i>
+                    </div>
+                    <div>
+                      <p className="font-medium">Not linked yet</p>
+                      <p className="text-sm text-muted-foreground">
+                        Generate a code and send it to the platform's Telegram bot to link your account.
+                        The code works once and does not expire until used.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {user?.telegramLinked && (
+                <div className="rounded-lg border border-green-200 bg-green-5 p-4">
+                  <div className="flex items-start gap-3">
+                    <CheckCircle2 className="h-6 w-6 text-green-600 shrink-0" />
+                    <div>
+                      <p className="font-medium">Connected</p>
+                      <p className="text-sm text-muted-foreground">
+                        You'll receive notifications through the Telegram bot.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="company" className="space-y-6 mt-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Company Settings</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="space-y-2">
+                  <Label>Company name</Label>
+                  <Input defaultValue={user?.companyId ? 'Your Company' : '—'} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Company type</Label>
+                  <Input defaultValue={user?.role === 'COMPANY_ADMIN' ? 'Admin' : 'Member'} disabled />
+                </div>
+                <div className="space-y-2">
+                  <Label>Signatures needed</Label>
+                  <Input type="number" defaultValue={1} disabled />
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Company settings can only be modified by the company administrator.
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Danger Zone</CardTitle>
+              <CardDescription>
+                                Permanently delete your account or leave the company
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Button
+                variant="destructive"
+                onClick={() => {
+                  if (confirm('Are you sure you want to log out?')) {
+                    handleLogout()
+                  }
+                }}
+              >
+                Sign Out
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+    </div>
+  )
+}

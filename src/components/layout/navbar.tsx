@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from 'react'
 import { useSession } from '@/hooks/use-session'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
@@ -11,21 +12,42 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { Menu } from 'lucide-react'
+import { Menu, Sun, Moon, LayoutDashboard, Building2, Users, ShieldCheck } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 
 export function Navbar() {
   const { user, logout, isLoading } = useSession()
   const pathname = usePathname()
+  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [mounted, setMounted] = useState(false)
 
-  if (isLoading) return null
+  useEffect(() => {
+    setMounted(true)
+    const saved = localStorage.getItem('theme') as 'light' | 'dark' | null
+    if (saved) {
+      setTheme(saved)
+      document.documentElement.classList.toggle('dark', saved === 'dark')
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      setTheme('dark')
+      document.documentElement.classList.add('dark')
+    }
+  }, [])
+
+  const toggleTheme = () => {
+    const newTheme = theme === 'light' ? 'dark' : 'light'
+    setTheme(newTheme)
+    localStorage.setItem('theme', newTheme)
+    document.documentElement.classList.toggle('dark', newTheme === 'dark')
+  }
+
+  if (isLoading || !mounted) return null
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/companies', label: 'Companies' },
-    { href: '/users', label: 'Users' },
-    { href: '/supplier', label: 'Supplier Profile' },
-    { href: '/categories', label: 'Categories' },
+    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/companies', label: 'Companies', icon: Building2 },
+    { href: '/users', label: 'Users', icon: Users },
+    { href: '/supplier', label: 'Supplier Profile', icon: ShieldCheck },
+    { href: '/categories', label: 'Categories', icon: LayoutDashboard },
   ]
 
   return (
@@ -37,7 +59,18 @@ export function Navbar() {
           </Link>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={toggleTheme}
+            className="rounded-lg p-1 text-muted-foreground hover:bg-accent"
+            aria-label="Toggle dark mode"
+          >
+            {theme === 'light' ? (
+              <Moon className="h-5 w-5" />
+            ) : (
+              <Sun className="h-5 w-5" />
+            )}
+          </button>
           <button className="md:hidden rounded-lg p-1 text-muted-foreground hover:bg-accent">
             <Menu className="h-5 w-5" />
           </button>
