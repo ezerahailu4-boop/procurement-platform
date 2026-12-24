@@ -3,8 +3,10 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
-import { companyVerifySchema } from '@/lib/validations'
+import { companyVerifySchema, companyProfileUpdateSchema } from '@/lib/validations'
 import { sendVerificationDecisionEmail } from '@/lib/email'
+import { canTransitionCompanyStatus } from '@/lib/status-rules'
+import { notifyCompanyAdmins, notifyPlatformAdmins } from '@/lib/notifications'
 
 const companyPublicSelect = {
   id: true,
@@ -74,14 +76,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return NextResponse.json(companies)
   } catch (error) {
     console.error('List companies error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
   }
 }
 
-// POST /api/companies - verify/reject a company (platform admin only)
+// POST /api/companies - verify/reject a PENDING company (platform admin only)
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (user, req) => {
     if (!isPlatformAdmin(user)) {
@@ -92,12 +91,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const body = await req.json()
       const data = companyVerifySchema.parse(body)
 
-      const company = await prisma.company.findUnique({
-        where: { id: data.companyId },
-      })
-
+      const company = await prisma.company.findUnique({ where: { id: data.companyId } })
       if (!company) {
         return NextResponse.json({ error: 'Company not found' }, { status: 404 })
+      }
+
+      const nextStatus = data.decision === 'APPROVED' ? 'ACTIVE' : 'REJECTED'
+      if (!canTransitionCompanyStatus(company.status, nextStatus)) {
+        return NextResponse.json(
+          { error: `Invalid status change: ${company.status} cannot move to ${nextStatus}.` },
+          { status: 400 }
+        )
       }
 
       const updated = await prisma.company.update({
@@ -108,7 +112,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           tradeLicenceExpiry: data.tradeLicenceExpiry ? new Date(data.tradeLicenceExpiry) : null,
           verifiedAt: new Date(),
           verifiedBy: user.id,
-          status: data.decision === 'APPROVED' ? 'ACTIVE' : 'REJECTED',
+          status: nextStatus,
         },
         select: companyPublicSelect,
       })
@@ -123,6 +127,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         newValue: updated.status,
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
+      })
+
+      await notifyCompanyAdmins({
+        companyId: company.id,
+        type: 'VERIFICATION',
+        title: data.decision === 'APPROVED' ? 'Company Approved' : 'Company Rejected',
+        message:
+          data.decision === 'APPROVED'
+            ? `${company.name} has been approved and is now active.`
+            : `${company.name} was rejected.${data.reason ? ` Reason: ${data.reason}` : ''}`,
       })
 
       try {
@@ -148,10 +162,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         )
       }
       console.error('Verify company error:', error)
-      return NextResponse.json(
-        { error: 'Something went wrong. Try again.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
     }
   })
 }
@@ -177,18 +188,30 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Company not found' }, { status: 404 })
       }
 
+      const nextStatus = action === 'suspend' ? 'SUSPENDED' : 'ACTIVE'
+      if (!canTransitionCompanyStatus(company.status, nextStatus)) {
+        return NextResponse.json(
+          { error: `Invalid status change: ${company.status} cannot move to ${nextStatus}.` },
+          { status: 400 }
+        )
+      }
+
       let reason = ''
       try {
         const body = await req.json()
-        reason = typeof body?.reason === 'string' ? body.reason : ''
+        reason = typeof body?.reason === 'string' ? body.reason.trim() : ''
       } catch {
         reason = ''
+      }
+
+      if (action === 'suspend' && !reason) {
+        return NextResponse.json({ error: 'A reason is required to suspend a company' }, { status: 400 })
       }
 
       const updated = await prisma.company.update({
         where: { id },
         data: {
-          status: action === 'suspend' ? 'SUSPENDED' : 'ACTIVE',
+          status: nextStatus,
           verificationReason: reason || undefined,
         },
         select: companyPublicSelect,
@@ -206,16 +229,139 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         ipAddress: getClientIP(req),
       })
 
+      await notifyCompanyAdmins({
+        companyId: id,
+        type: 'SUSPENSION',
+        title: action === 'suspend' ? 'Company Suspended' : 'Company Restored',
+        message:
+          action === 'suspend'
+            ? `${company.name} has been suspended. Reason: ${reason}`
+            : `${company.name} has been restored to active status.`,
+      })
+
       return NextResponse.json({
         message: `Company ${action}ed successfully`,
         company: updated,
       })
     } catch (error) {
       console.error('Company status change error:', error)
-      return NextResponse.json(
-        { error: 'Something went wrong. Try again.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
+    }
+  })
+}
+
+// PUT /api/companies - update own company profile, stamp, signing rule, or resubmit a rejected company.
+// Changing company name or TIN resets status back to PENDING for re-verification per Stage 1 spec.
+export async function PUT(req: NextRequest): Promise<NextResponse> {
+  return withAuth(req, async (user, req) => {
+    if (user.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(user)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    try {
+      const body = await req.json()
+      const data = companyProfileUpdateSchema.parse(body)
+      const targetCompanyId =
+        isPlatformAdmin(user) && typeof body.companyId === 'string' ? body.companyId : user.companyId
+
+      const company = await prisma.company.findUnique({ where: { id: targetCompanyId } })
+      if (!company) {
+        return NextResponse.json({ error: 'Company not found' }, { status: 404 })
+      }
+
+      // Validate signingRule is between 1 and number of active signers (at least 1)
+      if (data.signingRule !== undefined) {
+        const signerCount = await prisma.user.count({
+          where: {
+            companyId: targetCompanyId,
+            status: 'ACTIVE',
+            OR: [{ role: 'SIGNER' }, { permissions: { contains: 'SIGNER' } }],
+          },
+        })
+        const maxAllowed = Math.max(1, signerCount)
+        if (data.signingRule > maxAllowed) {
+          return NextResponse.json(
+            {
+              error: `Signing rule cannot exceed your number of active signers (${maxAllowed}).`,
+            },
+            { status: 400 }
+          )
+        }
+      }
+
+      const nameChanged = data.name !== undefined && data.name !== company.name
+      const tinChanged = data.tin !== undefined && data.tin !== company.tin
+      const needsReverification = (nameChanged || tinChanged) && company.status === 'ACTIVE'
+      const wantsResubmit = data.resubmit && company.status === 'REJECTED'
+
+      let nextStatus = company.status
+      if (needsReverification || wantsResubmit) {
+        nextStatus = 'PENDING'
+      }
+
+      const updated = await prisma.company.update({
+        where: { id: targetCompanyId },
+        data: {
+          name: data.name ?? company.name,
+          tin: data.tin ?? company.tin,
+          city: data.city ?? company.city,
+          address: data.address ?? company.address,
+          contactName: data.contactName ?? company.contactName,
+          phone: data.phone ?? company.phone,
+          tradeLicenceUrl: data.tradeLicenceUrl ?? company.tradeLicenceUrl,
+          otherDocumentsUrl: data.otherDocumentsUrl ?? company.otherDocumentsUrl,
+          stampImageUrl: data.stampImageUrl ?? company.stampImageUrl,
+          signingRule: data.signingRule ?? company.signingRule,
+          status: nextStatus,
+          verificationDecision: needsReverification || wantsResubmit ? 'PENDING' : company.verificationDecision,
+        },
+        select: companyPublicSelect,
+      })
+
+      await logActivity({
+        companyId: targetCompanyId,
+        userId: user.id,
+        action: needsReverification
+          ? 'COMPANY_REVERIFICATION_TRIGGERED'
+          : wantsResubmit
+            ? 'COMPANY_RESUBMITTED'
+            : 'COMPANY_UPDATED',
+        entity: 'Company',
+        entityId: targetCompanyId,
+        oldValue: JSON.stringify({ name: company.name, tin: company.tin, status: company.status }),
+        newValue: JSON.stringify({ name: updated.name, tin: updated.tin, status: updated.status }),
+        channel: 'WEBSITE',
+        ipAddress: getClientIP(req),
+      })
+
+      if (needsReverification || wantsResubmit) {
+        await notifyPlatformAdmins({
+          companyId: targetCompanyId,
+          type: 'REGISTRATION',
+          title: wantsResubmit ? 'Company Resubmitted for Review' : 'Company Needs Re-verification',
+          message: wantsResubmit
+            ? `${updated.name} resubmitted its application for verification.`
+            : `${updated.name} changed its name or TIN and requires re-verification.`,
+        })
+      }
+
+      return NextResponse.json({
+        message: needsReverification
+          ? 'Company updated. Because name or TIN changed, status moved to Pending for re-verification.'
+          : wantsResubmit
+            ? 'Company resubmitted for verification.'
+            : 'Company settings saved.',
+        company: updated,
+      })
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          { error: 'Validation error', details: error.flatten().fieldErrors },
+          { status: 400 }
+        )
+      }
+      console.error('Update company error:', error)
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
     }
   })
 }

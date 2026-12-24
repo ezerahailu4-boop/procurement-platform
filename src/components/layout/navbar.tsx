@@ -55,6 +55,7 @@ export function Navbar() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light')
   const [mounted, setMounted] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [unreadCount, setUnreadCount] = useState(0)
 
   useEffect(() => {
     setMounted(true)
@@ -67,6 +68,16 @@ export function Navbar() {
       document.documentElement.classList.add('dark')
     }
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    fetch('/api/notifications')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.unreadCount === 'number') setUnreadCount(d.unreadCount)
+      })
+      .catch(() => {})
+  }, [user, pathname])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -101,13 +112,18 @@ export function Navbar() {
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-all no-underline hover:no-underline ${
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-all no-underline hover:no-underline inline-flex items-center gap-1.5 ${
                     active
                       ? 'bg-background text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {item.label}
+                  {item.href === '/notifications' && unreadCount > 0 && (
+                    <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0 text-[10px] font-bold leading-4">
+                      {unreadCount}
+                    </span>
+                  )}
                 </Link>
               )
             })}

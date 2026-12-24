@@ -4,6 +4,7 @@ import { writeFile, mkdir } from 'fs/promises'
 import { existsSync } from 'fs'
 import { resolve, sep } from 'path'
 import { getSessionUser } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
 
 const UPLOAD_DIR = resolve(process.cwd(), 'public', 'uploads')
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
@@ -16,8 +17,10 @@ const ALLOWED_FOLDERS = new Set([
   'licences',
   'logos',
   'signatures',
+  'stamps',
 ])
 
+const PRIVATE_DOC_FOLDERS = new Set(['licences', 'documents'])
 const ALLOWED_DOCUMENT_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png'])
 const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png'])
 
@@ -27,10 +30,9 @@ const EXT_BY_MIME: Record<string, string> = {
   'image/png': '.png',
 }
 
-/** Detect MIME type from magic bytes to avoid trusting client headers */
 function detectMimeFromBytes(buf: Buffer): string | null {
   if (buf.length >= 4 && buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46) {
-    return 'application/pdf' // %PDF
+    return 'application/pdf'
   }
   if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
     return 'image/jpeg'
@@ -52,9 +54,8 @@ function detectMimeFromBytes(buf: Buffer): string | null {
 }
 
 /**
- * NOTE: Local disk storage under public/uploads is for local development only.
- * For serverless production deployments (e.g. Vercel), swap this handler to
- * private object storage (S3, Cloudflare R2, or Vercel Blob).
+ * NOTE: Local disk storage is for development only.
+ * For persistent production storage on Vercel, swap to private object storage (S3, R2, or Vercel Blob).
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
@@ -62,13 +63,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const file = formData.get('file') as File | null
     const type = formData.get('type') === 'image' ? 'image' : 'document'
     const requestedFolder = String(formData.get('folder') || 'general')
+    const inviteToken = String(formData.get('inviteToken') || '')
 
     if (!ALLOWED_FOLDERS.has(requestedFolder)) {
       return NextResponse.json({ error: 'Invalid upload folder' }, { status: 400 })
     }
 
-    // Only licence uploads are permitted during unauthenticated company registration
-    if (requestedFolder !== 'licences') {
+    // Permit unauthenticated uploads only for registration docs (licences/documents)
+    // or signer signatures when backed by a valid invite token
+    if (requestedFolder === 'signatures' && inviteToken) {
+      const invited = await prisma.user.findFirst({
+        where: { inviteToken, inviteExpires: { gt: new Date() }, status: 'INVITED' },
+        select: { id: true },
+      })
+      if (!invited) {
+        return NextResponse.json({ error: 'Invalid or expired invite token' }, { status: 401 })
+      }
+    } else if (!PRIVATE_DOC_FOLDERS.has(requestedFolder)) {
       const user = await getSessionUser()
       if (!user) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
@@ -79,8 +90,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 })
     }
 
-    const maxSize = type === 'image' ? MAX_IMAGE_SIZE : MAX_FILE_SIZE
-    const allowedTypes = type === 'image' ? ALLOWED_IMAGE_TYPES : ALLOWED_DOCUMENT_TYPES
+    const maxSize = type === 'image' || requestedFolder === 'signatures' || requestedFolder === 'stamps'
+      ? MAX_IMAGE_SIZE
+      : MAX_FILE_SIZE
+    const allowedTypes = type === 'image' || requestedFolder === 'signatures' || requestedFolder === 'stamps'
+      ? ALLOWED_IMAGE_TYPES
+      : ALLOWED_DOCUMENT_TYPES
 
     if (file.size === 0 || file.size > maxSize) {
       return NextResponse.json(
@@ -124,11 +139,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     await writeFile(filepath, bufferData)
 
-    const publicUrl = `/uploads/${requestedFolder}/${filename}`
+    // Private company documents are served through the logged /api/files endpoint
+    const url = PRIVATE_DOC_FOLDERS.has(requestedFolder)
+      ? `/api/files/${requestedFolder}/${filename}`
+      : `/uploads/${requestedFolder}/${filename}`
 
     return NextResponse.json({
       success: true,
-      url: publicUrl,
+      url,
       filename,
       originalName: file.name,
       size: file.size,
@@ -136,9 +154,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     })
   } catch (error) {
     console.error('Upload error:', error)
-    return NextResponse.json(
-      { error: 'Upload failed. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Upload failed. Try again.' }, { status: 500 })
   }
 }

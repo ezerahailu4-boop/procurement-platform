@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { companyRegisterSchema } from '@/lib/validations'
+import { notifyPlatformAdmins } from '@/lib/notifications'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
@@ -35,7 +36,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           name: data.name,
           type: data.type,
           tin: data.tin,
-          tradeLicenceUrl: data.tradeLicenceUrl ?? null,
+          tradeLicenceUrl: data.tradeLicenceUrl,
+          otherDocumentsUrl: data.otherDocumentsUrl ?? null,
           city: data.city,
           address: data.address,
           contactName: data.contactName,
@@ -43,11 +45,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           email: data.email,
           passwordHash,
           status: 'PENDING',
+          verificationDecision: 'PENDING',
           signingRule: 1,
         },
       })
 
-      // Store passwordHash on the admin user so they can sign in once the company is approved
       const createdAdmin = await tx.user.create({
         data: {
           companyId: createdCompany.id,
@@ -70,8 +72,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       action: 'COMPANY_REGISTERED',
       entity: 'Company',
       entityId: company.id,
+      newValue: `${company.name} (${company.type}, TIN ${company.tin})`,
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
+    })
+
+    // Notify platform admins in-app + Telegram (3x retry)
+    await notifyPlatformAdmins({
+      companyId: company.id,
+      type: 'REGISTRATION',
+      title: 'New Company Registration',
+      message: `${company.name} (${company.type}) registered with TIN ${company.tin}. Call ${company.contactName} at ${company.phone} to verify.`,
     })
 
     return NextResponse.json(
@@ -90,9 +101,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
     console.error('Registration error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
   }
 }

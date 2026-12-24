@@ -18,7 +18,22 @@ export const companyRegisterSchema = z.object({
   phone: z.string().min(1, 'Phone with country code is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  tradeLicenceUrl: z.string().min(1, 'Trade licence document is required').refine(isSafeUrl, 'Invalid trade licence URL'),
+  otherDocumentsUrl: z.string().refine(isSafeUrl, 'Invalid document URL').optional(),
+})
+
+export const companyProfileUpdateSchema = z.object({
+  name: z.string().min(2, 'Company name must be at least 2 characters').max(150).optional(),
+  tin: z.string().regex(/^\d+$/, 'TIN must contain only digits').optional(),
+  city: z.string().min(1, 'City is required').optional(),
+  address: z.string().min(1).max(250).optional(),
+  contactName: z.string().min(2).max(100).optional(),
+  phone: z.string().min(1).optional(),
   tradeLicenceUrl: z.string().refine(isSafeUrl, 'Invalid trade licence URL').optional(),
+  otherDocumentsUrl: z.string().refine(isSafeUrl, 'Invalid document URL').optional(),
+  stampImageUrl: z.string().refine(isSafeUrl, 'Invalid stamp image URL').optional(),
+  signingRule: z.coerce.number().int().min(1, 'Signing rule must be at least 1').optional(),
+  resubmit: z.boolean().optional(),
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -160,6 +175,15 @@ export const changePasswordSchema = z.object({
 export const changePinSchema = z.object({
   currentPin: z.string().length(6, 'Current PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
   newPin: z.string().length(6, 'New PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
+})
+
+export const pinResetRequestSchema = z.object({
+  password: z.string().min(1, 'Password is required'),
+})
+
+export const pinResetConfirmSchema = z.object({
+  token: z.string().min(1, 'Reset token is required'),
+  newPin: z.string().length(6, 'PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
 })
 
 // Default purchaser permissions per spec

@@ -15,22 +15,25 @@ import { FileUpload } from '@/components/upload/file-upload'
 import { ShieldCheck, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
 
 const schema = companyRegisterSchema.extend({
-  tradeLicenceUrl: z.string().optional(),
+  tradeLicenceUrl: z.string().min(1, 'Trade licence document is required'),
+  otherDocumentsUrl: z.string().optional(),
 })
 
 export default function RegisterPage() {
   const router = useRouter()
   const { toast } = useToast()
   const [tradeLicenceUrl, setTradeLicenceUrl] = useState<string>('')
+  const [otherDocumentsUrl, setOtherDocumentsUrl] = useState<string>('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { type: 'BUYER' },
+    defaultValues: { type: 'BUYER', tradeLicenceUrl: '' },
   })
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
@@ -41,7 +44,8 @@ export default function RegisterPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...data,
-          tradeLicenceUrl: tradeLicenceUrl || undefined,
+          tradeLicenceUrl,
+          otherDocumentsUrl: otherDocumentsUrl || undefined,
         }),
       })
 
@@ -160,18 +164,44 @@ export default function RegisterPage() {
               </div>
 
               <div className="space-y-1.5 sm:col-span-2">
-                <Label>Trade licence document</Label>
+                <Label>Trade licence document* (PDF, JPG, or PNG, max 5 MB)</Label>
                 <FileUpload
                   accept=".pdf,.jpg,.jpeg,.png"
                   maxSizeMB={5}
                   imageOnly={false}
                   folder="licences"
-                  onUpload={(result) => setTradeLicenceUrl(result.url)}
+                  onUpload={(result) => {
+                    setTradeLicenceUrl(result.url)
+                    setValue('tradeLicenceUrl', result.url, { shouldValidate: true })
+                  }}
                 />
+                {errors.tradeLicenceUrl && (
+                  <p className="text-xs text-destructive">{errors.tradeLicenceUrl.message}</p>
+                )}
                 {tradeLicenceUrl && (
                   <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Document attached successfully
+                    Trade licence attached
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label>Other documents (optional, e.g. certification — PDF, JPG, PNG, max 5 MB)</Label>
+                <FileUpload
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  maxSizeMB={5}
+                  imageOnly={false}
+                  folder="documents"
+                  onUpload={(result) => {
+                    setOtherDocumentsUrl(result.url)
+                    setValue('otherDocumentsUrl', result.url)
+                  }}
+                />
+                {otherDocumentsUrl && (
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    Additional document attached
                   </p>
                 )}
               </div>

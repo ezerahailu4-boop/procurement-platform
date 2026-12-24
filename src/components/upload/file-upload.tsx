@@ -3,7 +3,7 @@
 import { useState, useId } from 'react'
 import { Upload, AlertCircle, CheckCircle } from 'lucide-react'
 
-type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures'
+type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures' | 'stamps'
 
 interface FileUploadProps {
   accept?: string
@@ -12,6 +12,7 @@ interface FileUploadProps {
   multiple?: boolean
   imageOnly?: boolean
   folder?: UploadFolder
+  inviteToken?: string
 }
 
 interface UploadFile {
@@ -29,6 +30,7 @@ export function FileUpload({
   multiple = false,
   imageOnly = false,
   folder,
+  inviteToken,
 }: FileUploadProps) {
   const inputId = useId()
   const [files, setFiles] = useState<UploadFile[]>([])
@@ -110,6 +112,7 @@ export function FileUpload({
       formData.append('file', uploadFile.file)
       formData.append('type', imageOnly ? 'image' : 'document')
       formData.append('folder', folder ?? (imageOnly ? 'images' : 'documents'))
+      if (inviteToken) formData.append('inviteToken', inviteToken)
 
       const res = await fetch('/api/upload', {
         method: 'POST',

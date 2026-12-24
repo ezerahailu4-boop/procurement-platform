@@ -17,7 +17,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-interface Category {
+interface CatalogItem {
   id: string
   name: string
   active: boolean
@@ -27,251 +27,215 @@ interface Category {
 export default function CategoriesPage() {
   const { user } = useSession()
   const { toast } = useToast()
-  const [categories, setCategories] = useState<Category[]>([])
+
+  const [categories, setCategories] = useState<CatalogItem[]>([])
+  const [units, setUnits] = useState<CatalogItem[]>([])
   const [search, setSearch] = useState('')
+
   const [openDialog, setOpenDialog] = useState(false)
+  const [dialogEntity, setDialogEntity] = useState<'category' | 'unit'>('category')
   const [dialogMode, setDialogMode] = useState<'create' | 'edit'>('create')
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null)
+  const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null)
   const [formName, setFormName] = useState('')
 
   const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN'
 
-  const fetchCategories = useCallback(async () => {
+  const fetchAll = useCallback(async () => {
+    const suffix = isPlatformAdmin ? '?includeInactive=true' : ''
     try {
-      const url = isPlatformAdmin ? '/api/categories?includeInactive=true' : '/api/categories'
-      const res = await fetch(url)
-      if (res.ok) {
-        setCategories(await res.json())
-      }
+      const [catRes, unitRes] = await Promise.all([
+        fetch(`/api/categories${suffix}`),
+        fetch(`/api/units${suffix}`),
+      ])
+      if (catRes.ok) setCategories(await catRes.json())
+      if (unitRes.ok) setUnits(await unitRes.json())
     } catch {
-      toast({ title: 'Error', description: 'Failed to load categories' })
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
     }
   }, [isPlatformAdmin, toast])
 
   useEffect(() => {
-    fetchCategories()
-  }, [fetchCategories])
+    fetchAll()
+  }, [fetchAll])
+
+  const openCreate = (entity: 'category' | 'unit') => {
+    setDialogEntity(entity)
+    setDialogMode('create')
+    setSelectedItem(null)
+    setFormName('')
+    setOpenDialog(true)
+  }
+
+  const openEdit = (entity: 'category' | 'unit', item: CatalogItem) => {
+    setDialogEntity(entity)
+    setDialogMode('edit')
+    setSelectedItem(item)
+    setFormName(item.name)
+    setOpenDialog(true)
+  }
 
   const handleSave = async () => {
     if (!formName.trim()) return
+    const endpoint = dialogEntity === 'category' ? '/api/categories' : '/api/units'
     try {
-      if (dialogMode === 'create') {
-        const res = await fetch('/api/categories', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: formName.trim(), active: true }),
-        })
-        if (res.ok) {
-          toast({ title: 'Success', description: 'Category created' })
-          setOpenDialog(false)
-          setFormName('')
-          fetchCategories()
-        } else {
-          const err = await res.json()
-          toast({ title: 'Error', description: err.error || 'Failed to create category' })
-        }
-      } else if (selectedCategory) {
-        const res = await fetch(
-          `/api/categories?action=update&id=${selectedCategory.id}`,
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: formName.trim() }),
-          }
-        )
-        if (res.ok) {
-          toast({ title: 'Success', description: 'Category updated' })
-          setOpenDialog(false)
-          setFormName('')
-          fetchCategories()
-        } else {
-          const err = await res.json()
-          toast({ title: 'Error', description: err.error || 'Failed to update category' })
-        }
-      }
-    } catch {
-      toast({ title: 'Error', description: 'Something went wrong' })
-    }
-  }
+      const res =
+        dialogMode === 'create'
+          ? await fetch(endpoint, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: formName.trim(), active: true }),
+            })
+          : await fetch(`${endpoint}?action=update&id=${selectedItem?.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name: formName.trim() }),
+            })
 
-  const handleToggle = async (category: Category) => {
-    try {
-      const action = category.active ? 'deactivate' : 'reactivate'
-      const res = await fetch(
-        `/api/categories?action=${action}&id=${category.id}`,
-        { method: 'PATCH' }
-      )
       if (res.ok) {
-        toast({ title: 'Success', description: `Category ${action}d` })
-        fetchCategories()
+        toast({
+          title: 'Success',
+          description: `${dialogEntity === 'category' ? 'Category' : 'Unit'} ${
+            dialogMode === 'create' ? 'created' : 'updated'
+          }`,
+        })
+        setOpenDialog(false)
+        setFormName('')
+        fetchAll()
       } else {
         const err = await res.json()
-        toast({ title: 'Error', description: err.error || 'Failed to update category' })
+        toast({ title: 'Error', description: err.error || 'Something went wrong. Try again.' })
       }
     } catch {
-      toast({ title: 'Error', description: 'Something went wrong' })
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
     }
   }
 
-  const filtered = categories.filter((c) =>
+  const handleToggle = async (entity: 'category' | 'unit', item: CatalogItem) => {
+    const endpoint = entity === 'category' ? '/api/categories' : '/api/units'
+    const action = item.active ? 'deactivate' : 'reactivate'
+    try {
+      const res = await fetch(`${endpoint}?action=${action}&id=${item.id}`, { method: 'PATCH' })
+      if (res.ok) {
+        toast({ title: 'Success', description: `${entity === 'category' ? 'Category' : 'Unit'} ${action}d` })
+        fetchAll()
+      } else {
+        const err = await res.json()
+        toast({ title: 'Error', description: err.error || 'Something went wrong. Try again.' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
+    }
+  }
+
+  const filteredCategories = categories.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase())
+  )
+  const filteredUnits = units.filter((u) =>
+    u.name.toLowerCase().includes(search.toLowerCase())
   )
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Categories & Units</h1>
-          <p className="text-muted-foreground">
-            Product categories and measurement units (soft delete only — never hard delete)
+          <h1 className="text-3xl font-bold tracking-tight">Categories &amp; Units</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Unique names, active yes/no — deactivated items are kept for history and never deleted.
           </p>
         </div>
         {isPlatformAdmin && (
-          <Button
-            onClick={() => {
-              setDialogMode('create')
-              setSelectedCategory(null)
-              setFormName('')
-              setOpenDialog(true)
-            }}
-          >
-            <Plus className="h-4 w-4 mr-2" />
-            Add Category
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button onClick={() => openCreate('category')} className="rounded-xl">
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Category
+            </Button>
+            <Button variant="outline" onClick={() => openCreate('unit')} className="rounded-xl">
+              <Plus className="h-4 w-4 mr-1.5" />
+              Add Unit
+            </Button>
+          </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Categories</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label>Search</Label>
-              <Input
-                placeholder="Search categories..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </div>
+      <div className="max-w-md">
+        <Input
+          placeholder="Search categories or units..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="rounded-xl"
+        />
+      </div>
 
-            <div className="space-y-2">
-              {filtered.map((cat) => (
-                <div
-                  key={cat.id}
-                  className="flex items-center justify-between p-3 rounded border bg-background"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="text-muted-foreground">{cat.active ? '●' : '○'}</span>
-                    <span className={`font-medium ${!cat.active ? 'text-muted-foreground line-through' : ''}`}>
-                      {cat.name}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge active={cat.active} />
-                    {isPlatformAdmin && (
-                      <>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleToggle(cat)}
-                        >
-                          {cat.active ? 'Deactivate' : 'Reactivate'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          aria-label={`Edit ${cat.name}`}
-                          onClick={() => {
-                            setSelectedCategory(cat)
-                            setFormName(cat.name)
-                            setDialogMode('edit')
-                            setOpenDialog(true)
-                          }}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
-              {filtered.length === 0 && (
-                <p className="text-center text-muted-foreground py-4">
-                  No categories found
-                </p>
-              )}
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <Card className="rounded-2xl shadow-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Categories</CardTitle>
+            <CardDescription>{filteredCategories.length} items</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {filteredCategories.map((cat) => (
+              <ItemRow
+                key={cat.id}
+                item={cat}
+                isAdmin={isPlatformAdmin}
+                onToggle={() => handleToggle('category', cat)}
+                onEdit={() => openEdit('category', cat)}
+              />
+            ))}
+            {filteredCategories.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-6">No categories found</p>
+            )}
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className="rounded-2xl shadow-sm">
           <CardHeader>
-            <CardTitle>Units</CardTitle>
-            <CardDescription>Measurement units for products</CardDescription>
+            <CardTitle className="text-lg">Units</CardTitle>
+            <CardDescription>{filteredUnits.length} items</CardDescription>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {[
-                { name: 'Kilogram', abbr: 'kg', active: true },
-                { name: 'Gram', abbr: 'g', active: true },
-                { name: 'Piece', abbr: 'pcs', active: true },
-                { name: 'Meter', abbr: 'm', active: true },
-                { name: 'Liter', abbr: 'L', active: true },
-                { name: 'Box', abbr: 'box', active: false },
-              ].map((unit) => (
-                <div
-                  key={unit.name}
-                  className="flex items-center justify-between p-3 rounded border bg-background"
-                >
-                  <div className="flex items-center gap-3">
-                    <span className={`text-xs font-medium ${unit.active ? 'text-green-600' : 'text-muted-foreground'}`}>
-                      {unit.active ? '●' : '○'}
-                    </span>
-                    <div>
-                      <div className="text-sm font-medium">{unit.name}</div>
-                      <div className="text-xs text-muted-foreground">{unit.abbr}</div>
-                    </div>
-                  </div>
-                  <span className={`text-xs px-2 py-1 rounded ${
-                    unit.active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-                  }`}>
-                    {unit.active ? 'Active' : 'Inactive'}
-                  </span>
-                </div>
-              ))}
-            </div>
+          <CardContent className="space-y-2">
+            {filteredUnits.map((unit) => (
+              <ItemRow
+                key={unit.id}
+                item={unit}
+                isAdmin={isPlatformAdmin}
+                onToggle={() => handleToggle('unit', unit)}
+                onEdit={() => openEdit('unit', unit)}
+              />
+            ))}
+            {filteredUnits.length === 0 && (
+              <p className="text-center text-sm text-muted-foreground py-6">No units found</p>
+            )}
           </CardContent>
         </Card>
       </div>
 
       {isPlatformAdmin && (
         <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-          <DialogContent>
+          <DialogContent className="rounded-2xl">
             <DialogHeader>
               <DialogTitle>
-                {dialogMode === 'create' ? 'Create Category' : 'Edit Category'}
+                {dialogMode === 'create' ? 'Add' : 'Edit'}{' '}
+                {dialogEntity === 'category' ? 'Category' : 'Unit'}
               </DialogTitle>
               <DialogDescription>
-                Category names must be unique. Categories are never deleted — only deactivated.
+                Names must be unique. Items are never hard deleted — use deactivate instead.
               </DialogDescription>
             </DialogHeader>
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label>Category name*</Label>
-                <Input
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g. Electronics"
-                />
-              </div>
+            <div className="space-y-2">
+              <Label>{dialogEntity === 'category' ? 'Category name*' : 'Unit name*'}</Label>
+              <Input
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder={dialogEntity === 'category' ? 'e.g. Electronics' : 'e.g. Ton'}
+                className="rounded-xl"
+              />
             </div>
             <DialogFooter>
-              <Button onClick={() => setOpenDialog(false)} variant="outline">
+              <Button variant="outline" onClick={() => setOpenDialog(false)} className="rounded-xl">
                 Cancel
               </Button>
-              <Button onClick={handleSave} disabled={!formName.trim()}>
+              <Button onClick={handleSave} disabled={!formName.trim()} className="rounded-xl">
                 {dialogMode === 'create' ? 'Create' : 'Save'}
               </Button>
             </DialogFooter>
@@ -282,12 +246,46 @@ export default function CategoriesPage() {
   )
 }
 
-function Badge({ active }: { active: boolean }) {
+function ItemRow({
+  item,
+  isAdmin,
+  onToggle,
+  onEdit,
+}: {
+  item: CatalogItem
+  isAdmin: boolean
+  onToggle: () => void
+  onEdit: () => void
+}) {
   return (
-    <span className={`text-xs px-2 py-1 rounded font-medium ${
-      active ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
-    }`}>
-      {active ? 'Active' : 'Inactive'}
-    </span>
+    <div className="flex items-center justify-between gap-3 rounded-xl border bg-background px-3.5 py-2.5">
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span className={`h-2 w-2 rounded-full shrink-0 ${item.active ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+        <span className={`text-sm font-medium truncate ${!item.active ? 'text-muted-foreground line-through' : ''}`}>
+          {item.name}
+        </span>
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        <span
+          className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+            item.active
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+              : 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400'
+          }`}
+        >
+          {item.active ? 'Active' : 'Inactive'}
+        </span>
+        {isAdmin && (
+          <>
+            <Button size="sm" variant="outline" onClick={onToggle} className="h-8 rounded-lg text-xs">
+              {item.active ? 'Deactivate' : 'Reactivate'}
+            </Button>
+            <Button size="sm" variant="ghost" aria-label={`Edit ${item.name}`} onClick={onEdit} className="h-8 w-8 p-0">
+              <Pencil className="h-3.5 w-3.5" />
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
   )
 }

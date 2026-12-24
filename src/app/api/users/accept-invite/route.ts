@@ -5,6 +5,48 @@ import { hashPassword, hashPin } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { acceptInviteSchema } from '@/lib/validations'
 
+// GET /api/users/accept-invite?token=... - public metadata for invite screen (no secrets)
+export async function GET(req: NextRequest): Promise<NextResponse> {
+  try {
+    const token = new URL(req.url).searchParams.get('token') || ''
+    if (!token) {
+      return NextResponse.json({ error: 'Missing invite token' }, { status: 400 })
+    }
+
+    const user = await prisma.user.findFirst({
+      where: {
+        inviteToken: token,
+        inviteExpires: { gt: new Date() },
+        status: 'INVITED',
+      },
+      include: { company: { select: { name: true, status: true } } },
+    })
+
+    if (!user) {
+      return NextResponse.json({ error: 'Invalid or expired invite link' }, { status: 404 })
+    }
+
+    const perms = user.permissions ? user.permissions.split(',').filter(Boolean) : []
+    const requiresSignature = user.role === 'SIGNER' || perms.includes('SIGNER')
+    const requiresPin =
+      requiresSignature || user.role === 'SELECTOR' || perms.includes('SELECTOR')
+
+    return NextResponse.json({
+      fullName: user.fullName,
+      email: user.email,
+      companyName: user.company.name,
+      companyStatus: user.company.status,
+      role: user.role,
+      permissions: perms,
+      requiresSignature,
+      requiresPin,
+    })
+  } catch (error) {
+    console.error('Get invite error:', error)
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
+  }
+}
+
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const body = await req.json()
@@ -21,22 +63,42 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     })
 
     if (!user) {
+      return NextResponse.json({ error: 'Invalid or expired invite token' }, { status: 400 })
+    }
+
+    if (user.company.status !== 'ACTIVE') {
+      return NextResponse.json({ error: 'Company is not active yet' }, { status: 403 })
+    }
+
+    const perms = user.permissions ? user.permissions.split(',').filter(Boolean) : []
+    const requiresSignature = user.role === 'SIGNER' || perms.includes('SIGNER')
+    const requiresPin =
+      requiresSignature || user.role === 'SELECTOR' || perms.includes('SELECTOR')
+
+    if (requiresSignature && !signatureImageUrl) {
       return NextResponse.json(
-        { error: 'Invalid or expired invite token' },
+        { error: 'Signature image (PNG or JPG, max 2 MB) is required for signers.' },
         { status: 400 }
       )
     }
 
-    // Check company is active
-    if (user.company.status !== 'ACTIVE') {
+    if (requiresPin && (!pin || !/^\d{6}$/.test(pin))) {
       return NextResponse.json(
-        { error: 'Company is not active yet' },
-        { status: 403 }
+        { error: 'A 6-digit PIN is required for signers and selectors.' },
+        { status: 400 }
       )
     }
 
     const passwordHash = await hashPassword(password)
-    const updateData: any = {
+    const updateData: {
+      passwordHash: string
+      phone: string
+      status: string
+      inviteToken: null
+      inviteExpires: null
+      signatureImageUrl?: string
+      pinHash?: string
+    } = {
       passwordHash,
       phone,
       status: 'ACTIVE',
@@ -44,13 +106,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       inviteExpires: null,
     }
 
-    if (signatureImageUrl) {
-      updateData.signatureImageUrl = signatureImageUrl
-    }
-
-    if (pin) {
-      updateData.pinHash = await hashPin(pin)
-    }
+    if (signatureImageUrl) updateData.signatureImageUrl = signatureImageUrl
+    if (pin) updateData.pinHash = await hashPin(pin)
 
     const updated = await prisma.user.update({
       where: { id: user.id },
@@ -63,6 +120,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       action: 'INVITE_ACCEPTED',
       entity: 'User',
       entityId: user.id,
+      oldValue: 'INVITED',
+      newValue: 'ACTIVE',
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
@@ -86,9 +145,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
     console.error('Accept invite error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
   }
 }

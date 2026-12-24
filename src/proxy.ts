@@ -15,11 +15,14 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
+  '/api/auth/pin-reset',
   '/api/auth/telegram',
   '/api/users/accept-invite',
   '/api/telegram/webhook',
   '/api/categories',
+  '/api/units',
   '/api/upload',
+  '/api/cron/cleanup-logs',
 ])
 
 function base64UrlToUint8Array(str: string): Uint8Array {

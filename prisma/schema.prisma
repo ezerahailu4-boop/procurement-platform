@@ -42,6 +42,7 @@ model Company {
   users             User[]
   supplierProfile   SupplierProfile?
   activityLogs      ActivityLog[]
+  notifications     Notification[]
 
   @@map("companies")
   @@index([status])
@@ -75,11 +76,14 @@ model User {
   lockedUntil       DateTime?
   passwordResetToken String?
   passwordResetExpires DateTime?
+  pinResetToken     String?
+  pinResetExpires   DateTime?
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
   company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   activityLogs      ActivityLog[]
+  notifications     Notification[]
 
   @@map("users")
   @@index([companyId])
@@ -162,4 +166,42 @@ model ActivityLog {
   @@index([userId])
   @@index([createdAt])
   @@index([action])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// NOTIFICATION (in-app + Telegram delivery with 3x retry tracking)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Notification {
+  id               String   @id @default(cuid())
+  companyId        String?
+  userId           String?
+  type             String   // REGISTRATION | VERIFICATION | SUSPENSION | INVITE | SECURITY | SYSTEM
+  title            String
+  message          String
+  read             Boolean  @default(false)
+  telegramSent     Boolean  @default(false)
+  telegramStatus   String   @default("SKIPPED") // PENDING | SENT | FAILED | SKIPPED
+  telegramAttempts Int      @default(0)
+  createdAt        DateTime @default(now())
+
+  company          Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+  @@index([companyId])
+  @@index([userId])
+  @@index([read])
+  @@index([createdAt])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// TELEGRAM RATE LIMIT (blocks repeated wrong linking codes)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model TelegramAttempt {
+  chatId         String    @id
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  updatedAt      DateTime  @updatedAt
+
+  @@map("telegram_attempts")
 }

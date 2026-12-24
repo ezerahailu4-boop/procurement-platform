@@ -44,6 +44,56 @@ export default function SettingsPage() {
   const { toast } = useToast()
   const [activeTab, setActiveTab] = useState('profile')
   const [isLoading, setIsLoading] = useState(false)
+  const [pinResetPassword, setPinResetPassword] = useState('')
+  const [pinResetToken, setPinResetToken] = useState('')
+  const [pinResetNewPin, setPinResetNewPin] = useState('')
+
+  const handlePinResetRequest = async () => {
+    if (!pinResetPassword) return
+    setIsLoading(true)
+    try {
+      const res = await fetch('/api/auth/pin-reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: pinResetPassword }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        toast({ title: 'PIN Reset', description: data.message })
+        setPinResetPassword('')
+      } else {
+        toast({ title: 'Error', description: data.error || 'Failed to request PIN reset' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  const handlePinResetConfirm = async () => {
+    if (!pinResetToken || !/^\d{6}$/.test(pinResetNewPin)) return
+    setIsLoading(true)
+    try {
+      const res = await fetch('/api/auth/pin-reset', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: pinResetToken, newPin: pinResetNewPin }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        toast({ title: 'Success', description: 'PIN reset successfully' })
+        setPinResetToken('')
+        setPinResetNewPin('')
+      } else {
+        toast({ title: 'Error', description: data.error || 'Invalid or expired PIN reset token' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
   const passwordForm = useForm<z.infer<typeof changePasswordSchema>>({
     resolver: zodResolver(changePasswordSchema),
@@ -198,6 +248,7 @@ export default function SettingsPage() {
                 accept=".png,.jpg,.jpeg"
                 maxSizeMB={2}
                 imageOnly={true}
+                folder="signatures"
               />
             </CardContent>
           </Card>
@@ -298,6 +349,56 @@ export default function SettingsPage() {
               <p className="text-xs text-muted-foreground">
                 PIN must be exactly 6 digits. Required for signers and selectors.
               </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Forgot / Reset PIN</CardTitle>
+              <CardDescription>
+                A PIN reset requires your account password and a one-time link sent to your email.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex flex-col sm:flex-row gap-3">
+                <Input
+                  type="password"
+                  placeholder="Enter your account password"
+                  value={pinResetPassword}
+                  onChange={(e) => setPinResetPassword(e.target.value)}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={isLoading || !pinResetPassword}
+                  onClick={handlePinResetRequest}
+                >
+                  Email Reset Link
+                </Button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t">
+                <Input
+                  placeholder="Reset token from email"
+                  value={pinResetToken}
+                  onChange={(e) => setPinResetToken(e.target.value)}
+                  className="font-mono text-xs"
+                />
+                <Input
+                  type="password"
+                  maxLength={6}
+                  inputMode="numeric"
+                  placeholder="New 6-digit PIN"
+                  value={pinResetNewPin}
+                  onChange={(e) => setPinResetNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                />
+                <Button
+                  type="button"
+                  disabled={isLoading || !pinResetToken || pinResetNewPin.length !== 6}
+                  onClick={handlePinResetConfirm}
+                >
+                  Confirm New PIN
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

@@ -2,10 +2,11 @@ import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
+import { getSessionUser, isPlatformAdmin, PURCHASER_DEFAULT_PERMISSIONS } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { userCreateSchema } from '@/lib/validations'
 import { sendInviteEmail, sendTelegramCodeEmail } from '@/lib/email'
+import { canTransitionUserStatus } from '@/lib/status-rules'
 
 // GET /api/users - list users in company
 export async function GET(): Promise<NextResponse> {
@@ -29,6 +30,7 @@ export async function GET(): Promise<NextResponse> {
         signatureImageUrl: true,
         telegramLinked: true,
         status: true,
+        inviteExpires: true,
         createdAt: true,
         updatedAt: true,
       },
@@ -36,20 +38,19 @@ export async function GET(): Promise<NextResponse> {
 
     const mappedUsers = users.map((u) => ({
       ...u,
+      hasSignature: Boolean(u.signatureImageUrl),
+      signatureImageUrl: undefined, // Never expose raw signature URL in bulk listing
       permissions: u.permissions ? u.permissions.split(',').filter(Boolean) : [],
     }))
 
     return NextResponse.json(mappedUsers)
   } catch (error) {
     console.error('List users error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
   }
 }
 
-// POST /api/users - create a user (company admin)
+// POST /api/users - create a user (company admin) and return their one-time Telegram code
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
     if (sessionUser.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(sessionUser)) {
@@ -67,11 +68,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Email already exists in this company' }, { status: 409 })
       }
 
+      // Per Stage 1 spec: purchaser automatically holds the 4 default permissions
+      const mergedPerms = new Set(data.permissions)
+      if (data.role === 'PURCHASER' || mergedPerms.has('PURCHASER')) {
+        for (const p of PURCHASER_DEFAULT_PERMISSIONS) mergedPerms.add(p)
+      }
+      // Never allow creating PLATFORM_ADMIN via company user endpoint
+      mergedPerms.delete('PLATFORM_ADMIN')
+
       const company = await prisma.company.findUnique({
         where: { id: sessionUser.companyId },
         select: { name: true },
       })
-      const companyName = company?.name || 'Procurement Platform'
+      const companyName = company?.name || 'TAF Procurement'
 
       const inviteToken = crypto.randomBytes(32).toString('hex')
       const inviteExpires = new Date(Date.now() + 72 * 60 * 60 * 1000)
@@ -84,7 +93,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           email: data.email,
           phone: data.phone ?? '',
           role: data.role,
-          permissions: data.permissions.join(','),
+          permissions: Array.from(mergedPerms).join(','),
           signaturesNeeded: data.signaturesNeeded ?? 1,
           signatureImageUrl: data.signatureImageUrl ?? null,
           status: 'INVITED',
@@ -101,7 +110,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         action: 'USER_CREATED',
         entity: 'User',
         entityId: user.id,
-        newValue: JSON.stringify({ email: user.email, role: user.role }),
+        newValue: JSON.stringify({ email: user.email, role: user.role, permissions: Array.from(mergedPerms) }),
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
       })
@@ -117,7 +126,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           companyName,
           inviteUrl,
         })
-
         await sendTelegramCodeEmail({
           to: user.email,
           fullName: user.fullName,
@@ -129,14 +137,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         console.error('Failed to send invite/telegram emails:', emailErr)
       }
 
-      return NextResponse.json({
-        message: emailSent
-          ? 'User created. Invite and Telegram code sent.'
-          : 'User created, but email delivery failed. Check SMTP settings.',
-        userId: user.id,
-        inviteExpires,
-        emailSent,
-      }, { status: 201 })
+      return NextResponse.json(
+        {
+          message: emailSent
+            ? 'User created. Invite and Telegram code sent.'
+            : 'User created. Share the invite link and Telegram code below (SMTP not configured).',
+          userId: user.id,
+          inviteUrl,
+          inviteExpires,
+          telegramCode,
+          emailSent,
+        },
+        { status: 201 }
+      )
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(
@@ -145,15 +158,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         )
       }
       console.error('Create user error:', error)
-      return NextResponse.json(
-        { error: 'Something went wrong. Try again.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
     }
   })
 }
 
-// PATCH /api/users - update user or deactivate/reactivate
+// PATCH /api/users - edit user, resend invite, deactivate, or reactivate
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
     if (sessionUser.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(sessionUser)) {
@@ -169,12 +179,68 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Missing user id' }, { status: 400 })
       }
 
-      const targetUser = await prisma.user.findUnique({ where: { id } })
+      const targetUser = await prisma.user.findUnique({
+        where: { id },
+        include: { company: { select: { name: true } } },
+      })
       if (!targetUser || targetUser.companyId !== sessionUser.companyId) {
         return NextResponse.json({ error: 'User not found' }, { status: 404 })
       }
 
+      if (action === 'resend-invite') {
+        if (targetUser.status !== 'INVITED') {
+          return NextResponse.json({ error: 'Only invited users can receive a resent invite' }, { status: 400 })
+        }
+
+        const inviteToken = crypto.randomBytes(32).toString('hex')
+        const inviteExpires = new Date(Date.now() + 72 * 60 * 60 * 1000)
+
+        await prisma.user.update({
+          where: { id },
+          data: { inviteToken, inviteExpires },
+        })
+
+        const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin
+        const inviteUrl = `${appUrl}/auth/accept-invite?token=${inviteToken}`
+
+        let emailSent = true
+        try {
+          await sendInviteEmail({
+            to: targetUser.email,
+            fullName: targetUser.fullName,
+            companyName: targetUser.company.name,
+            inviteUrl,
+          })
+        } catch (err) {
+          emailSent = false
+          console.error('Resend invite email failed:', err)
+        }
+
+        await logActivity({
+          companyId: sessionUser.companyId,
+          userId: sessionUser.id,
+          action: 'USER_INVITE_RESENT',
+          entity: 'User',
+          entityId: id,
+          channel: 'WEBSITE',
+          ipAddress: getClientIP(req),
+        })
+
+        return NextResponse.json({
+          message: emailSent ? 'Invite resent successfully.' : 'New invite link generated (SMTP not configured).',
+          inviteUrl,
+          inviteExpires,
+          emailSent,
+        })
+      }
+
       if (action === 'deactivate') {
+        if (!canTransitionUserStatus(targetUser.status, 'DEACTIVATED')) {
+          return NextResponse.json(
+            { error: `Invalid status change: ${targetUser.status} cannot move to DEACTIVATED.` },
+            { status: 400 }
+          )
+        }
         if (targetUser.role === 'COMPANY_ADMIN') {
           const adminCount = await prisma.user.count({
             where: { companyId: sessionUser.companyId, role: 'COMPANY_ADMIN', status: 'ACTIVE' },
@@ -198,6 +264,8 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
           action: 'USER_DEACTIVATED',
           entity: 'User',
           entityId: id,
+          oldValue: targetUser.status,
+          newValue: 'DEACTIVATED',
           channel: 'WEBSITE',
           ipAddress: getClientIP(req),
         })
@@ -206,10 +274,14 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
       }
 
       if (action === 'reactivate') {
-        await prisma.user.update({
-          where: { id },
-          data: { status: 'ACTIVE' },
-        })
+        if (!canTransitionUserStatus(targetUser.status, 'ACTIVE')) {
+          return NextResponse.json(
+            { error: `Invalid status change: ${targetUser.status} cannot move to ACTIVE.` },
+            { status: 400 }
+          )
+        }
+
+        await prisma.user.update({ where: { id }, data: { status: 'ACTIVE' } })
 
         await logActivity({
           companyId: sessionUser.companyId,
@@ -217,6 +289,8 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
           action: 'USER_REACTIVATED',
           entity: 'User',
           entityId: id,
+          oldValue: targetUser.status,
+          newValue: 'ACTIVE',
           channel: 'WEBSITE',
           ipAddress: getClientIP(req),
         })
@@ -225,9 +299,24 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
       }
 
       const body = await req.json()
-      const updateData: { permissions?: string; role?: string; signaturesNeeded?: number } = {}
+      const updateData: {
+        fullName?: string
+        permissions?: string
+        role?: string
+        signaturesNeeded?: number
+      } = {}
+
+      if (typeof body.fullName === 'string' && body.fullName.trim().length > 0) {
+        updateData.fullName = body.fullName.trim()
+      }
       if (Array.isArray(body.permissions)) {
-        updateData.permissions = body.permissions.filter((p: unknown) => typeof p === 'string').join(',')
+        const cleaned = new Set(
+          body.permissions.filter((p: unknown): p is string => typeof p === 'string' && p !== 'PLATFORM_ADMIN')
+        )
+        if (cleaned.has('PURCHASER')) {
+          for (const p of PURCHASER_DEFAULT_PERMISSIONS) cleaned.add(p)
+        }
+        updateData.permissions = Array.from(cleaned).join(',')
       }
       if (typeof body.role === 'string' && body.role.length > 0 && body.role !== 'PLATFORM_ADMIN') {
         updateData.role = body.role
@@ -238,15 +327,23 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
 
       if (Object.keys(updateData).length > 0) {
         await prisma.user.update({ where: { id }, data: updateData })
+        await logActivity({
+          companyId: sessionUser.companyId,
+          userId: sessionUser.id,
+          action: 'USER_UPDATED',
+          entity: 'User',
+          entityId: id,
+          oldValue: JSON.stringify({ role: targetUser.role, permissions: targetUser.permissions }),
+          newValue: JSON.stringify(updateData),
+          channel: 'WEBSITE',
+          ipAddress: getClientIP(req),
+        })
       }
 
       return NextResponse.json({ message: 'User updated' })
     } catch (error) {
       console.error('Update user error:', error)
-      return NextResponse.json(
-        { error: 'Something went wrong. Try again.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
     }
   })
 }
@@ -261,7 +358,6 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
     try {
       const { searchParams } = new URL(req.url)
       const id = searchParams.get('id')
-
       if (!id) {
         return NextResponse.json({ error: 'Missing user id' }, { status: 400 })
       }
@@ -291,9 +387,11 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
       await logActivity({
         companyId: sessionUser.companyId,
         userId: sessionUser.id,
-        action: 'USER_DELETED',
+        action: 'USER_DEACTIVATED',
         entity: 'User',
         entityId: id,
+        oldValue: targetUser.status,
+        newValue: 'DEACTIVATED',
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
       })
@@ -301,10 +399,7 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ message: 'User deactivated' })
     } catch (error) {
       console.error('Delete user error:', error)
-      return NextResponse.json(
-        { error: 'Something went wrong. Try again.' },
-        { status: 500 }
-      )
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
     }
   })
 }

@@ -9,59 +9,31 @@ import {
   recordFailedLogin,
   resetFailedLogin,
   isLocked,
-  getSessionUser,
 } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { loginSchema } from '@/lib/validations'
 
-const loginSchemaWithIp = loginSchema
-
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const body = await req.json()
-    const { email, password } = loginSchemaWithIp.parse(body)
-
+    const { email, password } = loginSchema.parse(body)
     const ipAddress = getClientIP(req)
 
     const user = await prisma.user.findFirst({
       where: { email },
-      include: { company: true },
+      include: { company: { include: { supplierProfile: { select: { id: true } } } } },
     })
 
     if (!user) {
-      // Don't reveal whether email exists
       await new Promise((r) => setTimeout(r, 300))
-      return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
-      )
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
     }
 
-    // Check if locked
     if (isLocked(user.lockedUntil)) {
-      return NextResponse.json(
-        { error: 'Account locked. Try again later.' },
-        { status: 423 }
-      )
+      return NextResponse.json({ error: 'Account locked. Try again later.' }, { status: 423 })
     }
 
-    // Check company status
-    if (user.company.status !== 'ACTIVE') {
-      return NextResponse.json(
-        { error: `Company is ${user.company.status.toLowerCase()}` },
-        { status: 403 }
-      )
-    }
-
-    // Check user status
-    if (user.status !== 'ACTIVE') {
-      return NextResponse.json(
-        { error: `Your account is ${user.status.toLowerCase()}` },
-        { status: 403 }
-      )
-    }
-
-    // Verify password
+    // Verify password first before revealing non-active company/user details if wrong
     if (!user.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
       await recordFailedLogin('user', user.id)
       await logActivity({
@@ -73,13 +45,42 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         channel: 'WEBSITE',
         ipAddress,
       })
+      return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 })
+    }
+
+    if (user.company.status === 'PENDING') {
       return NextResponse.json(
-        { error: 'Invalid email or password' },
-        { status: 401 }
+        { error: 'Your company is pending verification by a platform admin.' },
+        { status: 403 }
       )
     }
 
-    // Successful login
+    if (user.company.status === 'REJECTED') {
+      return NextResponse.json(
+        {
+          error: `Your company registration was rejected${
+            user.company.verificationReason ? `: ${user.company.verificationReason}` : '.'
+          }`,
+          companyStatus: 'REJECTED',
+        },
+        { status: 403 }
+      )
+    }
+
+    if (user.company.status === 'SUSPENDED') {
+      return NextResponse.json(
+        { error: 'Your company account is suspended. Contact platform support.' },
+        { status: 403 }
+      )
+    }
+
+    if (user.status !== 'ACTIVE') {
+      return NextResponse.json(
+        { error: `Your account is ${user.status.toLowerCase()}.` },
+        { status: 403 }
+      )
+    }
+
     await resetFailedLogin('user', user.id)
 
     const token = signToken({ userId: user.id, companyId: user.companyId })
@@ -95,8 +96,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ipAddress,
     })
 
+    const supplierProfileComplete =
+      user.company.type === 'SUPPLIER' ? Boolean(user.company.supplierProfile?.id) : true
+
     return NextResponse.json({
       message: 'Logged in successfully',
+      supplierProfileComplete,
       user: {
         id: user.id,
         fullName: user.fullName,
@@ -114,10 +119,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
     console.error('Login error:', error)
-    return NextResponse.json(
-      { error: 'Something went wrong. Try again.' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
   }
 }
 

@@ -49,14 +49,16 @@ export default function DashboardPage() {
   const { toast } = useToast()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [recentLogs, setRecentLogs] = useState<ActivityLogItem[]>([])
+  const [supplierProfileComplete, setSupplierProfileComplete] = useState(true)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     const loadDashboard = async () => {
       try {
-        const [statsRes, logsRes] = await Promise.all([
+        const [statsRes, logsRes, meRes] = await Promise.all([
           fetch('/api/dashboard/stats'),
           fetch('/api/activity-logs?limit=6'),
+          fetch('/api/auth/me'),
         ])
 
         if (statsRes.ok) {
@@ -67,6 +69,13 @@ export default function DashboardPage() {
 
         if (logsRes.ok) {
           setRecentLogs(await logsRes.json())
+        }
+
+        if (meRes.ok) {
+          const me = await meRes.json()
+          if (typeof me.supplierProfileComplete === 'boolean') {
+            setSupplierProfileComplete(me.supplierProfileComplete)
+          }
         }
       } catch {
         toast({ title: 'Error', description: 'Something went wrong' })
@@ -173,6 +182,29 @@ export default function DashboardPage() {
           icon={Activity}
         />
       </div>
+
+      {/* First-login Supplier Profile Prompt */}
+      {stats.company?.type === 'SUPPLIER' && !supplierProfileComplete && (
+        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-sm">Complete your supplier profile</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Add your categories, logo, proforma prefix, delivery options, and payment term so buyers can work with you.
+              </p>
+            </div>
+          </div>
+          <Link href="/supplier" className="no-underline hover:no-underline shrink-0">
+            <Button size="sm" className="rounded-xl bg-amber-600 text-white hover:bg-amber-700 gap-1.5">
+              Complete Profile
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </Button>
+          </Link>
+        </div>
+      )}
 
       {/* Telegram Prompt (only when not linked) */}
       {!user?.telegramLinked && (
