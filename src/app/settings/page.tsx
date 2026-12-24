@@ -307,25 +307,46 @@ export default function SettingsPage() {
             <CardHeader>
               <CardTitle>Telegram Linking</CardTitle>
               <CardDescription>
-                Link your Telegram account to receive notifications through the bot
+                Connect your Telegram account to receive notifications through @tafprocurementbot
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between p-4 rounded-lg border bg-background">
                 <div>
                   <h3 className="font-medium">{user?.fullName}</h3>
                   <p className="text-sm text-muted-foreground">
                     {user?.telegramLinked ? 'Connected to Telegram' : 'Not connected'}
                   </p>
                 </div>
-                <Button
-                  onClick={handleRegenerateTelegram}
-                  disabled={!user?.telegramLinked}
-                >
-                  {user?.telegramLinked ? 'Regenerate Code' : 'Get Code'}
-                  <RefreshCw className="h-4 w-4 ml-2" />
-                </Button>
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
+                  user?.telegramLinked ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                }`}>
+                  {user?.telegramLinked ? 'Linked' : 'Not Linked'}
+                </span>
               </div>
+
+              <div className="space-y-4">
+                <Button
+                  onClick={() => window.location.href = '/telegram-link'}
+                  disabled={isLoading}
+                  className="w-full"
+                >
+                  {user?.telegramLinked ? 'Manage Telegram Link' : 'Link Telegram Account'}
+                  <Phone className="h-4 w-4 ml-2" />
+                </Button>
+
+                {user?.telegramLinked && (
+                  <Button
+                    onClick={handleRegenerateTelegram}
+                    disabled={isLoading}
+                    variant="outline"
+                  >
+                    {isLoading ? 'Regenerating...' : 'Regenerate Link Code'}
+                    <RefreshCw className="h-4 w-4 ml-2" />
+                  </Button>
+                )}
+              </div>
+
               {!user?.telegramLinked && (
                 <div className="rounded-lg border border-info/20 bg-info/5 p-4">
                   <div className="flex items-start gap-3">
@@ -335,21 +356,8 @@ export default function SettingsPage() {
                     <div>
                       <p className="font-medium">Not linked yet</p>
                       <p className="text-sm text-muted-foreground">
-                        Generate a code and send it to the platform's Telegram bot to link your account.
+                        Open the Telegram bot <a href="https://t.me/tafprocurementbot" className="text-info underline font-medium">@tafprocurementbot</a>, then generate a code here and send it to the bot.
                         The code works once and does not expire until used.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-              {user?.telegramLinked && (
-                <div className="rounded-lg border border-green-200 bg-green-5 p-4">
-                  <div className="flex items-start gap-3">
-                    <CheckCircle2 className="h-6 w-6 text-green-600 shrink-0" />
-                    <div>
-                      <p className="font-medium">Connected</p>
-                      <p className="text-sm text-muted-foreground">
-                        You'll receive notifications through the Telegram bot.
                       </p>
                     </div>
                   </div>
