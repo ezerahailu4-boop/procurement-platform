@@ -10,6 +10,7 @@ export interface TelegramUser {
   username?: string
   language_code?: string
   is_premium?: boolean
+  photo_url?: string
   allows_write_to_pm?: boolean
 }
 
@@ -25,16 +26,25 @@ export interface TelegramWebApp {
   colorScheme: 'light' | 'dark'
   themeParams: {
     bg_color?: string
+    secondary_bg_color?: string
     text_color?: string
     hint_color?: string
     link_color?: string
     button_color?: string
     button_text_color?: string
+    header_bg_color?: string
+  }
+  HapticFeedback?: {
+    impactOccurred: (style: 'light' | 'medium' | 'heavy' | 'rigid' | 'soft') => void
+    notificationOccurred: (type: 'error' | 'success' | 'warning') => void
+    selectionChanged: () => void
   }
   expand: () => void
   ready: () => void
   close: () => void
   openLink: (url: string) => void
+  setHeaderColor?: (color: string) => void
+  setBackgroundColor?: (color: string) => void
   onEvent: (eventType: string, eventHandler: () => void) => void
   offEvent: (eventType: string, eventHandler: () => void) => void
 }
@@ -64,10 +74,27 @@ export function isTelegramWebApp(): boolean {
   return !!getWebApp()?.initData
 }
 
+export function hapticTap() {
+  try {
+    getWebApp()?.HapticFeedback?.impactOccurred('light')
+  } catch {
+    // Unsupported in older clients
+  }
+}
+
+export function hapticNotify(type: 'success' | 'error' | 'warning') {
+  try {
+    getWebApp()?.HapticFeedback?.notificationOccurred(type)
+  } catch {
+    // Unsupported in older clients
+  }
+}
+
 export function getThemeColors() {
   const wa = getWebApp()
   return {
     bg: wa?.themeParams?.bg_color || '#ffffff',
+    secondaryBg: wa?.themeParams?.secondary_bg_color || '#f4f4f5',
     text: wa?.themeParams?.text_color || '#111827',
     hint: wa?.themeParams?.hint_color || '#6b7280',
     link: wa?.themeParams?.link_color || '#2563eb',

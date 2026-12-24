@@ -1,14 +1,25 @@
 import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { signToken, setSessionCookie } from '@/lib/auth'
+import {
+  signToken,
+  setSessionCookie,
+  verifyPassword,
+  recordFailedLogin,
+  resetFailedLogin,
+  isLocked,
+} from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 
 const MAX_INIT_DATA_AGE_SECONDS = 24 * 60 * 60 // 24 hours
 
 /**
  * Telegram Mini App Authentication
- * Validates Telegram Web App initData and creates a session
+ * Validates Telegram Web App initData via HMAC-SHA256 and creates a session.
+ * Supports:
+ *   1. Returning linked user: { initData }
+ *   2. Linking with one-time code: { initData, code }
+ *   3. Linking with email + password: { initData, email, password }
  */
 function validateTelegramInitData(initData: string, botToken: string): boolean {
   try {
@@ -17,7 +28,6 @@ function validateTelegramInitData(initData: string, botToken: string): boolean {
     const authDateRaw = urlParams.get('auth_date')
     if (!hash || !authDateRaw) return false
 
-    // Enforce initData freshness to mitigate replay attacks
     const authDate = parseInt(authDateRaw, 10)
     if (!Number.isFinite(authDate)) return false
     const nowSeconds = Math.floor(Date.now() / 1000)
@@ -60,34 +70,36 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const body = await req.json()
-    const { initData, code } = body ?? {}
+    const { initData, code, email, password } = body ?? {}
 
     if (!initData || typeof initData !== 'string') {
       return NextResponse.json({ error: 'No initData provided' }, { status: 400 })
     }
 
     if (!validateTelegramInitData(initData, botToken)) {
-      return NextResponse.json({ error: 'Invalid or expired initData' }, { status: 401 })
+      return NextResponse.json({ error: 'Invalid or expired Telegram session. Please reopen the Mini App.' }, { status: 401 })
     }
 
     const urlParams = new URLSearchParams(initData)
     const userJson = urlParams.get('user')
     if (!userJson) {
-      return NextResponse.json({ error: 'No user in initData' }, { status: 400 })
+      return NextResponse.json({ error: 'No Telegram user in initData' }, { status: 400 })
     }
 
     const telegramUser = JSON.parse(userJson)
     if (!telegramUser?.id) {
-      return NextResponse.json({ error: 'Invalid user in initData' }, { status: 400 })
+      return NextResponse.json({ error: 'Invalid Telegram user' }, { status: 400 })
     }
     const telegramId = String(telegramUser.id)
+    const ipAddress = getClientIP(req)
 
+    // 1. Existing linked user
     let user = await prisma.user.findFirst({
       where: { telegramChatId: telegramId, telegramLinked: true },
       include: { company: true },
     })
 
-    // Only allow linking an unlinked account when the caller provides a valid one-time code
+    // 2. Link using one-time code
     if (!user && typeof code === 'string' && code.trim().length > 0) {
       const candidate = await prisma.user.findFirst({
         where: { telegramCode: code.trim() },
@@ -104,23 +116,61 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       user = candidate
     }
 
+    // 3. Link using email + password directly inside the Mini App
+    if (!user && typeof email === 'string' && typeof password === 'string' && email.trim() && password) {
+      const trimmedEmail = email.trim()
+      const normalizedEmail = trimmedEmail.toLowerCase()
+      const candidate = await prisma.user.findFirst({
+        where: {
+          OR: [{ email: normalizedEmail }, { email: trimmedEmail }],
+        },
+        include: { company: true },
+      })
+
+      if (!candidate) {
+        await new Promise((r) => setTimeout(r, 300))
+        return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 })
+      }
+
+      if (isLocked(candidate.lockedUntil)) {
+        return NextResponse.json({ error: 'Account temporarily locked. Try again later.' }, { status: 423 })
+      }
+
+      if (!candidate.passwordHash || !(await verifyPassword(password, candidate.passwordHash))) {
+        await recordFailedLogin('user', candidate.id)
+        await logActivity({
+          companyId: candidate.companyId,
+          userId: candidate.id,
+          action: 'TELEGRAM_LOGIN_FAILED',
+          entity: 'User',
+          entityId: candidate.id,
+          channel: 'TELEGRAM',
+          ipAddress,
+        })
+        return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 })
+      }
+
+      await resetFailedLogin('user', candidate.id)
+      user = candidate
+    }
+
     if (!user || !user.company) {
       return NextResponse.json(
-        { error: 'No linked platform account found. Please link your Telegram first.' },
+        { error: 'No linked platform account found. Sign in or paste your linking code.' },
         { status: 404 }
       )
     }
 
     if (user.status !== 'ACTIVE') {
       return NextResponse.json(
-        { error: `Account is ${user.status.toLowerCase()}` },
+        { error: `Account is ${user.status.toLowerCase()}. Contact your admin.` },
         { status: 403 }
       )
     }
 
     if (user.company.status !== 'ACTIVE') {
       return NextResponse.json(
-        { error: `Company is ${user.company.status.toLowerCase()}` },
+        { error: `Company is ${user.company.status.toLowerCase()}. Wait for approval.` },
         { status: 403 }
       )
     }
@@ -146,7 +196,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       entity: 'User',
       entityId: user.id,
       channel: 'TELEGRAM',
-      ipAddress: getClientIP(req),
+      ipAddress,
     })
 
     return NextResponse.json({
@@ -170,7 +220,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } catch (error) {
     console.error('Telegram auth error:', error)
     return NextResponse.json(
-      { error: 'Authentication failed' },
+      { error: 'Authentication failed. Please try again.' },
       { status: 500 }
     )
   }

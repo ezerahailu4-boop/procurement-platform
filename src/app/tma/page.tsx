@@ -3,12 +3,18 @@
 import Script from 'next/script'
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { getWebApp, getInitData, getTelegramUser, type TelegramUser } from '@/lib/tma/webapp'
+import {
+  getWebApp,
+  getInitData,
+  getTelegramUser,
+  hapticTap,
+  hapticNotify,
+  type TelegramUser,
+} from '@/lib/tma/webapp'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Separator } from '@/components/ui/separator'
 import {
   LayoutDashboard,
   Users,
@@ -16,10 +22,21 @@ import {
   ShieldCheck,
   Bell,
   LogOut,
-  ArrowRight,
+  ChevronRight,
   User as UserIcon,
   LogIn,
   Send,
+  Home,
+  Grid2X2,
+  RefreshCw,
+  KeyRound,
+  Mail,
+  Activity,
+  Tag,
+  ExternalLink,
+  CheckCircle2,
+  X,
+  ClipboardPaste,
 } from 'lucide-react'
 
 interface PlatformUser {
@@ -28,6 +45,7 @@ interface PlatformUser {
   fullName: string
   email: string
   role: string
+  permissions: string[]
   telegramLinked: boolean
 }
 
@@ -38,14 +56,52 @@ interface CompanyInfo {
   type: string
 }
 
+interface DashboardData {
+  company: CompanyInfo | null
+  stats: {
+    totalUsers: number
+    activeUsers: number
+    telegramLinked: number
+    recentActivity: number
+  }
+}
+
+interface ActivityItem {
+  id: string
+  action: string
+  channel: string
+  createdAt: string
+  user: { fullName: string } | null
+}
+
+type AppTab = 'home' | 'workspace' | 'account'
+type LinkMode = 'login' | 'code'
+
+const STATUS_BADGE: Record<string, string> = {
+  ACTIVE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
+  PENDING: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/20',
+  REJECTED: 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20',
+  SUSPENDED: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
+}
+
 export default function TMAPage() {
   const router = useRouter()
   const [scriptLoaded, setScriptLoaded] = useState(false)
   const [isReady, setIsReady] = useState(false)
+  const [checkingAuth, setCheckingAuth] = useState(false)
   const [tgUser, setTgUser] = useState<TelegramUser | null>(null)
+  const [hasInitData, setHasInitData] = useState(false)
+
   const [platformUser, setPlatformUser] = useState<PlatformUser | null>(null)
   const [company, setCompany] = useState<CompanyInfo | null>(null)
-  const [activeUsers, setActiveUsers] = useState<number>(0)
+  const [stats, setStats] = useState<DashboardData['stats'] | null>(null)
+  const [recentLogs, setRecentLogs] = useState<ActivityItem[]>([])
+  const [refreshing, setRefreshing] = useState(false)
+
+  const [tab, setTab] = useState<AppTab>('home')
+  const [linkMode, setLinkMode] = useState<LinkMode>('login')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [linkCode, setLinkCode] = useState('')
   const [authError, setAuthError] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -55,82 +111,116 @@ export default function TMAPage() {
     process.env.NEXT_PUBLIC_APP_URL ||
     ''
 
-  const loadStats = useCallback(async () => {
+  const syncTelegramChrome = useCallback(() => {
+    const wa = getWebApp()
+    if (!wa) return
+    const isDark = wa.colorScheme === 'dark'
+    document.documentElement.classList.toggle('dark', isDark)
     try {
-      const res = await fetch('/api/dashboard/stats')
-      if (res.ok) {
-        const data = await res.json()
-        setActiveUsers(data.stats?.activeUsers ?? 0)
+      wa.setHeaderColor?.(isDark ? '#09090b' : '#ffffff')
+      wa.setBackgroundColor?.(isDark ? '#09090b' : '#f8fafc')
+    } catch {
+      // Ignore on unsupported clients
+    }
+  }, [])
+
+  const loadWorkspaceData = useCallback(async () => {
+    setRefreshing(true)
+    try {
+      const [statsRes, logsRes] = await Promise.all([
+        fetch('/api/dashboard/stats'),
+        fetch('/api/activity-logs?limit=5'),
+      ])
+      if (statsRes.ok) {
+        const data: DashboardData = await statsRes.json()
+        setStats(data.stats)
         if (data.company) setCompany(data.company)
       }
-    } catch {
-      // Ignore stats error in mini app
+      if (logsRes.ok) {
+        setRecentLogs(await logsRes.json())
+      }
+    } finally {
+      setRefreshing(false)
     }
   }, [])
 
   const authenticateWithTelegram = useCallback(
-    async (code?: string) => {
+    async (payload?: { code?: string; email?: string; password?: string }) => {
       const initData = getInitData()
       if (!initData) return
 
-      setSubmitting(true)
+      const isManual = Boolean(payload?.code || payload?.email)
+      if (isManual) setSubmitting(true)
+      else setCheckingAuth(true)
       setAuthError('')
+
       try {
         const res = await fetch('/api/auth/telegram', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData, code }),
+          body: JSON.stringify({ initData, ...payload }),
         })
 
         const data = await res.json()
         if (res.ok) {
+          if (isManual) hapticNotify('success')
           setPlatformUser(data.user)
           setCompany(data.company)
           setLinkCode('')
-          await loadStats()
-        } else if (res.status !== 404 || code) {
-          setAuthError(data.error || 'Authentication failed')
+          setPassword('')
+          await loadWorkspaceData()
+        } else if (res.status === 404 && !isManual) {
+          // Expected for first-time unlinked Telegram users
+          setAuthError('')
+        } else {
+          if (isManual) hapticNotify('error')
+          setAuthError(data.error || 'Authentication failed. Please try again.')
         }
       } catch {
-        if (code) setAuthError('Network error. Please try again.')
+        if (isManual) hapticNotify('error')
+        setAuthError('Network error. Please check your connection and try again.')
       } finally {
         setSubmitting(false)
+        setCheckingAuth(false)
       }
     },
-    [loadStats]
+    [loadWorkspaceData]
   )
 
   useEffect(() => {
     const wa = getWebApp()
-    if (wa) {
-      wa.ready()
-      wa.expand()
-      document.documentElement.classList.toggle('dark', wa.colorScheme === 'dark')
-      setTgUser(getTelegramUser() ?? null)
-      const onThemeChange = () => {
-        const current = getWebApp()
-        if (current) {
-          document.documentElement.classList.toggle('dark', current.colorScheme === 'dark')
-        }
-      }
-      wa.onEvent('themeChanged', onThemeChange)
-      setIsReady(true)
-      authenticateWithTelegram()
-      return () => {
-        wa.offEvent('themeChanged', onThemeChange)
-      }
-    } else if (scriptLoaded) {
-      setIsReady(true)
+    if (!wa) {
+      if (scriptLoaded) setIsReady(true)
+      return
     }
-  }, [scriptLoaded, authenticateWithTelegram])
 
-  // Fallback so the page doesn't stay stuck loading outside Telegram
+    wa.ready()
+    wa.expand()
+    syncTelegramChrome()
+    wa.onEvent('themeChanged', syncTelegramChrome)
+
+    const initStr = getInitData()
+    setHasInitData(Boolean(initStr))
+    setTgUser(getTelegramUser() ?? null)
+    setIsReady(true)
+
+    if (initStr) {
+      authenticateWithTelegram()
+    }
+
+    return () => {
+      wa.offEvent('themeChanged', syncTelegramChrome)
+    }
+  }, [scriptLoaded, syncTelegramChrome, authenticateWithTelegram])
+
+  // Graceful fallback outside Telegram
   useEffect(() => {
-    const timer = setTimeout(() => setIsReady(true), 800)
+    const timer = setTimeout(() => setIsReady(true), 700)
     return () => clearTimeout(timer)
   }, [])
 
   const openExternal = (path: string) => {
+    hapticTap()
     const url = `${getAppOrigin()}${path}`
     const wa = getWebApp()
     if (wa?.openLink) {
@@ -140,240 +230,674 @@ export default function TMAPage() {
     }
   }
 
+  const navigate = (path: string) => {
+    hapticTap()
+    router.push(path)
+  }
+
+  const handlePasteCode = async () => {
+    try {
+      const text = await navigator.clipboard.readText()
+      if (text) {
+        setLinkCode(text.trim())
+        hapticTap()
+      }
+    } catch {
+      // Clipboard may be blocked by WebView permissions
+    }
+  }
+
   const handleLogout = async () => {
+    hapticTap()
     setSubmitting(true)
     try {
       await fetch('/api/auth/login', { method: 'DELETE' })
       setPlatformUser(null)
       setCompany(null)
-      setActiveUsers(0)
+      setStats(null)
+      setRecentLogs([])
+      setTab('home')
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (!isReady) {
+  if (!isReady || checkingAuth) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 p-4 space-y-4">
+        <Script
+          src="https://telegram.org/js/telegram-web-app.js"
+          strategy="afterInteractive"
+          onLoad={() => setScriptLoaded(true)}
+        />
+        <div className="flex items-center gap-3 pt-2">
+          <div className="h-9 w-9 rounded-xl bg-muted animate-pulse" />
+          <div className="space-y-1.5 flex-1">
+            <div className="h-4 w-32 rounded bg-muted animate-pulse" />
+            <div className="h-3 w-20 rounded bg-muted animate-pulse" />
+          </div>
+        </div>
+        <div className="h-28 rounded-2xl bg-muted animate-pulse" />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="h-24 rounded-2xl bg-muted animate-pulse" />
+          <div className="h-24 rounded-2xl bg-muted animate-pulse" />
+        </div>
+        <div className="h-44 rounded-2xl bg-muted animate-pulse" />
       </div>
     )
   }
 
-  const hasInitData = !!getInitData()
+  const statusClass =
+    STATUS_BADGE[company?.status || 'PENDING'] || STATUS_BADGE.PENDING
 
   return (
-    <div className="min-h-screen bg-background text-foreground flex flex-col">
+    <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-foreground flex flex-col">
       <Script
         src="https://telegram.org/js/telegram-web-app.js"
         strategy="afterInteractive"
         onLoad={() => setScriptLoaded(true)}
       />
 
-      <header className="flex items-center justify-between border-b px-4 py-3">
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
-            <ShieldCheck className="h-4 w-4" />
+      {/* Sticky Top Header */}
+      <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
+        <div className="flex h-14 items-center justify-between px-4 max-w-lg mx-auto w-full">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+              <ShieldCheck className="h-4 w-4" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-tight truncate">
+                {company?.name || 'Procurement'}
+              </p>
+              <p className="text-[11px] text-muted-foreground leading-tight">
+                {platformUser ? 'Mini App Workspace' : 'B2B Procurement'}
+              </p>
+            </div>
           </div>
-          <span className="font-bold text-base">Procurement</span>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {platformUser && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap()
+                  loadWorkspaceData()
+                }}
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent"
+                aria-label="Refresh data"
+              >
+                <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+              </button>
+            )}
+            {getWebApp() && (
+              <button
+                type="button"
+                onClick={() => getWebApp()?.close()}
+                className="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:bg-accent"
+                aria-label="Close Mini App"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
-        {getWebApp() && (
-          <Button variant="ghost" size="sm" onClick={() => getWebApp()?.close()}>
-            Close
-          </Button>
-        )}
       </header>
 
-      <main className="flex-1 p-4 space-y-4 max-w-lg mx-auto w-full">
+      {/* Main Content */}
+      <main className={`flex-1 px-4 py-4 max-w-lg mx-auto w-full ${platformUser ? 'pb-24' : 'pb-8'}`}>
         {!platformUser ? (
-          <>
-            <Card>
-              <CardHeader className="text-center">
-                <div className="mx-auto mb-2 h-12 w-12 rounded-xl bg-muted flex items-center justify-center">
-                  <Send className="h-6 w-6 text-primary" />
-                </div>
-                <CardTitle>Welcome to Procurement</CardTitle>
-                <CardDescription>
-                  Connect your Telegram account to manage your company workspace on the go.
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {hasInitData && tgUser ? (
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      if (linkCode.trim()) authenticateWithTelegram(linkCode.trim())
-                    }}
-                  >
-                    <div className="space-y-1.5">
-                      <Label htmlFor="linkCode">One-time Telegram linking code</Label>
-                      <Input
-                        id="linkCode"
-                        value={linkCode}
-                        onChange={(e) => setLinkCode(e.target.value)}
-                        placeholder="Paste code from platform Settings"
-                        className="font-mono"
-                      />
-                    </div>
-                    {authError && (
-                      <p className="text-sm text-destructive">{authError}</p>
-                    )}
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={submitting || !linkCode.trim()}
+          <div className="space-y-4">
+            {/* Hero Banner */}
+            <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-5 text-white shadow-sm">
+              <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium mb-3">
+                <Send className="h-3 w-3" />
+                Telegram Mini App
+              </div>
+              <h1 className="text-xl font-bold tracking-tight">
+                {tgUser?.first_name
+                  ? `Welcome, ${tgUser.first_name}`
+                  : 'Procurement Platform'}
+              </h1>
+              <p className="text-sm text-blue-100 mt-1">
+                Manage verified companies, team roles, and live procurement activity right from Telegram.
+              </p>
+            </div>
+
+            {hasInitData && tgUser ? (
+              <Card className="rounded-2xl shadow-sm">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-base">Connect your account</CardTitle>
+                  <CardDescription>
+                    Sign in once to permanently link Telegram ID{' '}
+                    <span className="font-mono text-foreground">{tgUser.id}</span>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  {/* Segmented mode switcher */}
+                  <div className="grid grid-cols-2 rounded-xl bg-muted p-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap()
+                        setLinkMode('login')
+                        setAuthError('')
+                      }}
+                      className={`rounded-lg py-2 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                        linkMode === 'login'
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground'
+                      }`}
                     >
-                      {submitting ? 'Linking...' : 'Link & Sign In'}
-                    </Button>
-                    <p className="text-xs text-muted-foreground text-center">
-                      Telegram ID: {tgUser.id}
-                    </p>
-                  </form>
-                ) : (
-                  <div className="space-y-3">
-                    <Button className="w-full gap-2" onClick={() => openExternal('/auth/login')}>
-                      <LogIn className="h-4 w-4" />
-                      Sign In
-                    </Button>
-                    <Separator />
-                    <Button
-                      variant="outline"
-                      className="w-full gap-2"
-                      onClick={() => openExternal('/auth/register')}
+                      <Mail className="h-3.5 w-3.5" />
+                      Email &amp; Password
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticTap()
+                        setLinkMode('code')
+                        setAuthError('')
+                      }}
+                      className={`rounded-lg py-2 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                        linkMode === 'code'
+                          ? 'bg-background text-foreground shadow-sm'
+                          : 'text-muted-foreground'
+                      }`}
                     >
-                      <UserIcon className="h-4 w-4" />
-                      Register Company
-                    </Button>
+                      <KeyRound className="h-3.5 w-3.5" />
+                      One-Time Code
+                    </button>
                   </div>
+
+                  {linkMode === 'login' ? (
+                    <form
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        authenticateWithTelegram({ email, password })
+                      }}
+                    >
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tma-email">Work email</Label>
+                        <Input
+                          id="tma-email"
+                          type="email"
+                          autoComplete="email"
+                          placeholder="you@company.com"
+                          value={email}
+                          onChange={(e) => setEmail(e.target.value)}
+                          required
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tma-password">Password</Label>
+                        <Input
+                          id="tma-password"
+                          type="password"
+                          autoComplete="current-password"
+                          placeholder="••••••••"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          required
+                        />
+                      </div>
+                      {authError && (
+                        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          {authError}
+                        </div>
+                      )}
+                      <Button
+                        type="submit"
+                        className="w-full rounded-xl h-11 font-semibold"
+                        disabled={submitting || !email.trim() || !password}
+                      >
+                        {submitting ? 'Connecting...' : 'Sign In & Link Telegram'}
+                      </Button>
+                    </form>
+                  ) : (
+                    <form
+                      className="space-y-3"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        authenticateWithTelegram({ code: linkCode.trim() })
+                      }}
+                    >
+                      <div className="space-y-1.5">
+                        <Label htmlFor="tma-code">Linking code</Label>
+                        <div className="flex gap-2">
+                          <Input
+                            id="tma-code"
+                            value={linkCode}
+                            onChange={(e) => setLinkCode(e.target.value)}
+                            placeholder="Paste your one-time code"
+                            className="font-mono text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            onClick={handlePasteCode}
+                            aria-label="Paste code"
+                          >
+                            <ClipboardPaste className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">
+                          Find your code on the website under Settings → Telegram Linking.
+                        </p>
+                      </div>
+                      {authError && (
+                        <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          {authError}
+                        </div>
+                      )}
+                      <Button
+                        type="submit"
+                        className="w-full rounded-xl h-11 font-semibold"
+                        disabled={submitting || !linkCode.trim()}
+                      >
+                        {submitting ? 'Linking...' : 'Link Account'}
+                      </Button>
+                    </form>
+                  )}
+
+                  <div className="pt-1 border-t flex items-center justify-between text-xs text-muted-foreground">
+                    <span>New company?</span>
+                    <button
+                      type="button"
+                      onClick={() => openExternal('/auth/register')}
+                      className="text-primary font-semibold inline-flex items-center gap-1"
+                    >
+                      Register on web
+                      <ExternalLink className="h-3 w-3" />
+                    </button>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="rounded-2xl shadow-sm">
+                <CardHeader>
+                  <CardTitle className="text-base">Open inside Telegram</CardTitle>
+                  <CardDescription>
+                    For instant one-tap sign-in, launch this Mini App from @tafprocurementbot in Telegram.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2.5">
+                  <Button
+                    className="w-full rounded-xl h-11 gap-2"
+                    onClick={() => window.open('https://t.me/tafprocurementbot', '_blank')}
+                  >
+                    <Send className="h-4 w-4" />
+                    Open @tafprocurementbot
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="w-full rounded-xl h-11 gap-2"
+                    onClick={() => openExternal('/auth/login')}
+                  >
+                    <LogIn className="h-4 w-4" />
+                    Sign In on Web
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    className="w-full rounded-xl h-10 text-sm"
+                    onClick={() => openExternal('/auth/register')}
+                  >
+                    Register a Company
+                  </Button>
+                </CardContent>
+              </Card>
+            )}
+
+            {/* Feature Pills */}
+            <div className="grid grid-cols-3 gap-2.5">
+              <FeatureTile icon={Building2} label="Verified Companies" />
+              <FeatureTile icon={Users} label="Team Roles" />
+              <FeatureTile icon={Bell} label="Instant Alerts" />
+            </div>
+          </div>
+        ) : tab === 'home' ? (
+          <div className="space-y-4">
+            {/* Greeting & Status Banner */}
+            <div className="rounded-2xl bg-gradient-to-br from-blue-600 via-blue-600 to-indigo-700 p-5 text-white shadow-sm">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-xs text-blue-100">Welcome back</p>
+                  <h1 className="text-xl font-bold tracking-tight mt-0.5">
+                    {platformUser.fullName}
+                  </h1>
+                  <p className="text-xs text-blue-100 mt-1">
+                    {company?.type || 'COMPANY'} • {platformUser.role.replaceAll('_', ' ')}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-semibold">
+                  <CheckCircle2 className="h-3 w-3" />
+                  {company?.status || 'ACTIVE'}
+                </span>
+              </div>
+            </div>
+
+            {/* KPI Grid */}
+            <div className="grid grid-cols-2 gap-3">
+              <StatTile
+                label="Active Users"
+                value={stats?.activeUsers ?? 0}
+                sub={`of ${stats?.totalUsers ?? 0} total`}
+                icon={Users}
+              />
+              <StatTile
+                label="Telegram Linked"
+                value={stats?.telegramLinked ?? 0}
+                sub="team members"
+                icon={Send}
+              />
+              <StatTile
+                label="Activity Events"
+                value={stats?.recentActivity ?? 0}
+                sub="logged"
+                icon={Activity}
+              />
+              <StatTile
+                label="Company"
+                value={company?.status ?? 'ACTIVE'}
+                sub={company?.type ?? ''}
+                icon={Building2}
+              />
+            </div>
+
+            {/* Recent Activity */}
+            <Card className="rounded-2xl shadow-sm">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between space-y-0">
+                <CardTitle className="text-sm font-semibold">Recent Activity</CardTitle>
+                <button
+                  type="button"
+                  onClick={() => navigate('/notifications')}
+                  className="text-xs font-medium text-primary"
+                >
+                  See all
+                </button>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {recentLogs.length === 0 ? (
+                  <p className="text-xs text-muted-foreground py-3 text-center">
+                    No activity recorded yet.
+                  </p>
+                ) : (
+                  recentLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="flex items-center gap-3 rounded-xl bg-muted/50 px-3 py-2.5"
+                    >
+                      <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <Activity className="h-3.5 w-3.5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold truncate">
+                          {log.action.replaceAll('_', ' ')}
+                        </p>
+                        <p className="text-[11px] text-muted-foreground truncate">
+                          {log.user?.fullName || 'System'} • {log.channel}
+                        </p>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground shrink-0">
+                        {new Date(log.createdAt).toLocaleDateString()}
+                      </span>
+                    </div>
+                  ))
                 )}
               </CardContent>
             </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">What you can do</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <FeatureRow
-                  icon={ShieldCheck}
-                  title="Company Verification"
-                  desc="View verification status and licence details"
+          </div>
+        ) : tab === 'workspace' ? (
+          <div className="space-y-3">
+            <h2 className="text-base font-bold px-1">Workspace</h2>
+            <Card className="rounded-2xl shadow-sm overflow-hidden">
+              <CardContent className="p-1.5 divide-y">
+                <WorkspaceRow
+                  icon={LayoutDashboard}
+                  title="Dashboard"
+                  desc="Overview & company status"
+                  onClick={() => navigate('/dashboard')}
                 />
-                <FeatureRow
+                <WorkspaceRow
                   icon={Users}
-                  title="User Management"
-                  desc="Invite and manage team members and roles"
+                  title="Team Members"
+                  desc="Invite users, roles & permissions"
+                  onClick={() => navigate('/users')}
                 />
-                <FeatureRow
+                <WorkspaceRow
+                  icon={Building2}
+                  title="Companies"
+                  desc="Registration & verification status"
+                  onClick={() => navigate('/companies')}
+                />
+                <WorkspaceRow
+                  icon={ShieldCheck}
+                  title="Supplier Profile"
+                  desc="Categories, logo & delivery terms"
+                  onClick={() => navigate('/supplier')}
+                />
+                <WorkspaceRow
+                  icon={Tag}
+                  title="Categories & Units"
+                  desc="Browse active product categories"
+                  onClick={() => navigate('/categories')}
+                />
+                <WorkspaceRow
                   icon={Bell}
-                  title="Instant Alerts"
-                  desc="Receive notifications directly in Telegram"
+                  title="Activity Log"
+                  desc="Full audit trail across web & Telegram"
+                  onClick={() => navigate('/notifications')}
                 />
               </CardContent>
             </Card>
-          </>
+          </div>
         ) : (
-          <>
-            <Card>
-              <CardContent className="p-4 flex items-center gap-3">
-                <div className="h-10 w-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
-                  <UserIcon className="h-5 w-5" />
+          <div className="space-y-4">
+            <Card className="rounded-2xl shadow-sm">
+              <CardContent className="p-5 flex items-center gap-3.5">
+                <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <UserIcon className="h-6 w-6" />
                 </div>
-                <div className="flex-1 min-w-0">
-                  <p className="font-semibold truncate">{platformUser.fullName}</p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {company?.name || 'Workspace'} • {platformUser.role}
-                  </p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-base truncate">{platformUser.fullName}</p>
+                  <p className="text-xs text-muted-foreground truncate">{platformUser.email}</p>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusClass}`}>
+                      {company?.status || 'ACTIVE'}
+                    </span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                      Telegram Linked
+                    </span>
+                  </div>
                 </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Sign out"
-                  onClick={handleLogout}
-                  disabled={submitting}
-                >
-                  <LogOut className="h-4 w-4" />
-                </Button>
               </CardContent>
             </Card>
 
-            <div className="grid grid-cols-2 gap-3">
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Active Users</p>
-                  <p className="text-2xl font-bold mt-1">{activeUsers}</p>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">Telegram</p>
-                  <p className="text-sm font-semibold text-green-600 mt-2">
-                    {platformUser.telegramLinked ? 'Linked' : 'Not linked'}
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardContent className="p-2 space-y-1">
-                <MenuButton icon={LayoutDashboard} title="Dashboard" onClick={() => router.push('/dashboard')} />
-                <MenuButton icon={Users} title="Team Members" onClick={() => router.push('/users')} />
-                <MenuButton icon={Building2} title="Company Info" onClick={() => router.push('/companies')} />
-                <MenuButton icon={ShieldCheck} title="Supplier Profile" onClick={() => router.push('/supplier')} />
-                <MenuButton icon={Bell} title="Activity Log" onClick={() => router.push('/notifications')} />
-                <MenuButton icon={Send} title="Telegram Settings" onClick={() => router.push('/telegram-link')} />
+            <Card className="rounded-2xl shadow-sm">
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Role &amp; Permissions</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                <p className="text-xs text-muted-foreground">
+                  Role: <span className="font-semibold text-foreground">{platformUser.role}</span>
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(platformUser.permissions.length > 0
+                    ? platformUser.permissions
+                    : [platformUser.role]
+                  ).map((perm) => (
+                    <span
+                      key={perm}
+                      className="rounded-md border bg-muted/60 px-2 py-0.5 text-[11px] font-medium"
+                    >
+                      {perm}
+                    </span>
+                  ))}
+                </div>
               </CardContent>
             </Card>
-          </>
+
+            <Card className="rounded-2xl shadow-sm overflow-hidden">
+              <CardContent className="p-1.5 divide-y">
+                <WorkspaceRow
+                  icon={Send}
+                  title="Telegram Settings"
+                  desc="Manage bot connection & code"
+                  onClick={() => navigate('/telegram-link')}
+                />
+                <WorkspaceRow
+                  icon={ExternalLink}
+                  title="Open Full Web App"
+                  desc="Launch in your browser"
+                  onClick={() => openExternal('/dashboard')}
+                />
+              </CardContent>
+            </Card>
+
+            <Button
+              variant="outline"
+              className="w-full rounded-xl h-11 text-destructive border-destructive/30 hover:bg-destructive/10 gap-2"
+              onClick={handleLogout}
+              disabled={submitting}
+            >
+              <LogOut className="h-4 w-4" />
+              Sign Out
+            </Button>
+          </div>
         )}
       </main>
 
-      <footer className="border-t py-3 text-center text-xs text-muted-foreground">
-        Procurement Platform • Telegram Mini App
-      </footer>
+      {/* Bottom Tab Navigation (authenticated) */}
+      {platformUser && (
+        <nav className="fixed bottom-0 inset-x-0 z-30 border-t bg-background/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+          <div className="grid grid-cols-3 h-16 max-w-lg mx-auto px-2">
+            <TabButton
+              active={tab === 'home'}
+              icon={Home}
+              label="Home"
+              onClick={() => {
+                hapticTap()
+                setTab('home')
+              }}
+            />
+            <TabButton
+              active={tab === 'workspace'}
+              icon={Grid2X2}
+              label="Workspace"
+              onClick={() => {
+                hapticTap()
+                setTab('workspace')
+              }}
+            />
+            <TabButton
+              active={tab === 'account'}
+              icon={UserIcon}
+              label="Account"
+              onClick={() => {
+                hapticTap()
+                setTab('account')
+              }}
+            />
+          </div>
+        </nav>
+      )}
     </div>
   )
 }
 
-function FeatureRow({
+function FeatureTile({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
+  return (
+    <div className="rounded-2xl border bg-background p-3 text-center space-y-1.5">
+      <div className="mx-auto h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+        <Icon className="h-4 w-4" />
+      </div>
+      <p className="text-[11px] font-medium leading-tight">{label}</p>
+    </div>
+  )
+}
+
+function StatTile({
+  label,
+  value,
+  sub,
+  icon: Icon,
+}: {
+  label: string
+  value: string | number
+  sub: string
+  icon: React.ElementType
+}) {
+  return (
+    <Card className="rounded-2xl shadow-sm">
+      <CardContent className="p-4">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+          <Icon className="h-4 w-4 text-primary" />
+        </div>
+        <p className="text-xl font-bold tracking-tight mt-2 truncate">{value}</p>
+        {sub && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
+      </CardContent>
+    </Card>
+  )
+}
+
+function WorkspaceRow({
   icon: Icon,
   title,
   desc,
-}: {
-  icon: React.ElementType
-  title: string
-  desc: string
-}) {
-  return (
-    <div className="flex items-start gap-3">
-      <Icon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-      <div>
-        <p className="font-medium">{title}</p>
-        <p className="text-xs text-muted-foreground">{desc}</p>
-      </div>
-    </div>
-  )
-}
-
-function MenuButton({
-  icon: Icon,
-  title,
   onClick,
 }: {
   icon: React.ElementType
   title: string
+  desc: string
   onClick: () => void
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent transition-colors text-left"
+      className="w-full flex items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-accent transition-colors"
     >
-      <Icon className="h-4 w-4 text-primary shrink-0" />
-      <span className="flex-1">{title}</span>
-      <ArrowRight className="h-4 w-4 text-muted-foreground" />
+      <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+        <Icon className="h-4 w-4" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-semibold leading-tight">{title}</p>
+        <p className="text-[11px] text-muted-foreground truncate mt-0.5">{desc}</p>
+      </div>
+      <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0" />
+    </button>
+  )
+}
+
+function TabButton({
+  active,
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  active: boolean
+  icon: React.ElementType
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+        active ? 'text-primary' : 'text-muted-foreground'
+      }`}
+    >
+      <span
+        className={`flex items-center justify-center rounded-full px-4 py-1 transition-colors ${
+          active ? 'bg-primary/10' : ''
+        }`}
+      >
+        <Icon className="h-4 w-4" />
+      </span>
+      {label}
     </button>
   )
 }

@@ -1,13 +1,12 @@
 // Stage 1 Procurement Platform — Prisma Schema
-// Dev: SQLite (zero setup). Production: switch provider to "postgresql" (Neon) and set DATABASE_URL.
-// For production with enums/arrays/Decimal, use PostgreSQL. For SQLite dev, we use String/Float alternatives.
+// Production & Cloud Dev: PostgreSQL (Neon).
 
 generator client {
   provider = "prisma-client-js"
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
