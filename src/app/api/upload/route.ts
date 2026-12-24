@@ -12,12 +12,6 @@ const MAX_IMAGE_SIZE = 2 * 1024 * 1024 // 2 MB
 const ALLOWED_DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png']
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png']
 
-export const config = {
-  api: {
-    bodyParser: false, // disable body parser for multipart/form-data
-  },
-}
-
 async function buffer(readableNodeStream: ReadableStream<Uint8Array>): Promise<Buffer> {
   const chunks: Uint8Array[] = []
   const reader = readableNodeStream.getReader()
