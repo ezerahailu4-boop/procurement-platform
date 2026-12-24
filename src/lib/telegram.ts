@@ -65,6 +65,28 @@ async function linkAccountByCode(ctx: Context, rawCode: string): Promise<void> {
   }
 }
 
+function getMiniAppUrl(): string | null {
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
+  return appUrl ? `${appUrl}/tma` : null
+}
+
+async function refreshChatMenuButton(ctx: Context): Promise<void> {
+  const miniAppUrl = getMiniAppUrl()
+  if (!miniAppUrl || !ctx.chat?.id) return
+  try {
+    await ctx.telegram.setChatMenuButton({
+      chatId: ctx.chat.id,
+      menuButton: {
+        type: 'web_app',
+        text: 'Procurement App',
+        web_app: { url: miniAppUrl },
+      },
+    })
+  } catch (err) {
+    console.error('Failed to refresh chat menu button:', err)
+  }
+}
+
 function registerHandlers(instance: Telegraf<Context>) {
   instance.use(async (ctx, next) => {
     const userId = ctx.from?.id
@@ -79,20 +101,28 @@ function registerHandlers(instance: Telegraf<Context>) {
 
   /** /start with optional linking code payload */
   instance.command('start', async (ctx) => {
+    await refreshChatMenuButton(ctx)
     const payload = (ctx.payload || '').trim()
     const userName = ctx.from?.first_name || 'there'
+    const miniAppUrl = getMiniAppUrl()
 
     if (!payload) {
       await ctx.reply(
         `Hi ${userName}!\n\n` +
           `Welcome to the Procurement Platform bot.\n\n` +
           `Available commands:\n` +
+          `- /app — Open Procurement Mini App\n` +
           `- /link <code> — Link your Telegram to your account\n` +
           `- /status — Check your linking status\n` +
           `- /unlink — Disconnect your Telegram account\n` +
-          `- /help — Show this help message\n\n` +
-          `To link your account, get your personal code from the platform (Telegram Linking) and send it here:\n` +
-          `/link <your-code>`
+          `- /help — Show this help message`,
+        miniAppUrl
+          ? {
+              reply_markup: {
+                inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
+              },
+            }
+          : undefined
       )
       return
     }
@@ -102,20 +132,22 @@ function registerHandlers(instance: Telegraf<Context>) {
 
   /** /link <code> — link Telegram account using one-time code */
   instance.command('link', async (ctx) => {
+    await refreshChatMenuButton(ctx)
     const payload = (ctx.payload || '').trim()
     await linkAccountByCode(ctx, payload)
   })
 
-  /** /app — open Mini App */
+  /** /app — open Mini App and force-refresh the chat menu button */
   instance.command('app', async (ctx) => {
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL
-    if (!appUrl) {
+    await refreshChatMenuButton(ctx)
+    const miniAppUrl = getMiniAppUrl()
+    if (!miniAppUrl) {
       await ctx.reply('Mini App URL is not configured yet.')
       return
     }
     await ctx.reply('Open the Procurement Mini App:', {
       reply_markup: {
-        inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: `${appUrl}/tma` } }]],
+        inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
       },
     })
   })
