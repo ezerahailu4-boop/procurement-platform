@@ -1,60 +1,52 @@
+import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { signToken, setSessionCookie } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 
+const MAX_INIT_DATA_AGE_SECONDS = 24 * 60 * 60 // 24 hours
+
 /**
  * Telegram Mini App Authentication
  * Validates Telegram Web App initData and creates a session
  */
-
-async function validateTelegramInitData(initData: string, botToken: string): Promise<boolean> {
+function validateTelegramInitData(initData: string, botToken: string): boolean {
   try {
     const urlParams = new URLSearchParams(initData)
     const hash = urlParams.get('hash')
-    if (!hash) return false
+    const authDateRaw = urlParams.get('auth_date')
+    if (!hash || !authDateRaw) return false
+
+    // Enforce initData freshness to mitigate replay attacks
+    const authDate = parseInt(authDateRaw, 10)
+    if (!Number.isFinite(authDate)) return false
+    const nowSeconds = Math.floor(Date.now() / 1000)
+    if (nowSeconds - authDate > MAX_INIT_DATA_AGE_SECONDS || authDate > nowSeconds + 60) {
+      return false
+    }
 
     urlParams.delete('hash')
 
-    // Create data check string
     const dataCheckString = Array.from(urlParams.entries())
       .map(([key, value]) => `${key}=${value}`)
       .sort()
       .join('\n')
 
-    // Create secret key from bot token
-    const encoder = new TextEncoder()
-    const keyData = await crypto.subtle.importKey(
-      'raw',
-      encoder.encode('WebAppData'),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    )
-    const secretKey = await crypto.subtle.sign(
-      { name: 'HMAC', hash: 'SHA-256' },
-      keyData,
-      encoder.encode(botToken)
-    )
+    const secretKey = crypto
+      .createHmac('sha256', 'WebAppData')
+      .update(botToken)
+      .digest()
 
-    // Calculate hash
-    const hmacKey = await crypto.subtle.importKey(
-      'raw',
-      secretKey as any,
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['sign']
-    )
-    const hashBuffer = await crypto.subtle.sign(
-      { name: 'HMAC', hash: 'SHA-256' },
-      hmacKey,
-      encoder.encode(dataCheckString)
-    )
+    const calculatedHash = crypto
+      .createHmac('sha256', secretKey)
+      .update(dataCheckString)
+      .digest('hex')
 
-    const hashArray = Array.from(new Uint8Array(hashBuffer))
-    const calculatedHash = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('')
+    const hashBuf = Buffer.from(hash, 'hex')
+    const calcBuf = Buffer.from(calculatedHash, 'hex')
+    if (hashBuf.length !== calcBuf.length) return false
 
-    return calculatedHash === hash
+    return crypto.timingSafeEqual(hashBuf, calcBuf)
   } catch {
     return false
   }
@@ -67,19 +59,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Bot token not configured' }, { status: 500 })
     }
 
-    const { initData } = await req.json()
+    const body = await req.json()
+    const { initData, code } = body ?? {}
 
-    if (!initData) {
+    if (!initData || typeof initData !== 'string') {
       return NextResponse.json({ error: 'No initData provided' }, { status: 400 })
     }
 
-    // Validate Telegram initData
-    const isValid = await validateTelegramInitData(initData, botToken)
-    if (!isValid) {
-      return NextResponse.json({ error: 'Invalid initData' }, { status: 401 })
+    if (!validateTelegramInitData(initData, botToken)) {
+      return NextResponse.json({ error: 'Invalid or expired initData' }, { status: 401 })
     }
 
-    // Parse user data from initData
     const urlParams = new URLSearchParams(initData)
     const userJson = urlParams.get('user')
     if (!userJson) {
@@ -87,20 +77,31 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     const telegramUser = JSON.parse(userJson)
+    if (!telegramUser?.id) {
+      return NextResponse.json({ error: 'Invalid user in initData' }, { status: 400 })
+    }
     const telegramId = String(telegramUser.id)
 
-    // Find or create user by Telegram ID
     let user = await prisma.user.findFirst({
-      where: { telegramChatId: telegramId },
+      where: { telegramChatId: telegramId, telegramLinked: true },
       include: { company: true },
     })
 
-    if (!user) {
-      // Try to find by telegram code that matches (for linking)
-      user = await prisma.user.findFirst({
-        where: { telegramCode: null, telegramLinked: false },
+    // Only allow linking an unlinked account when the caller provides a valid one-time code
+    if (!user && typeof code === 'string' && code.trim().length > 0) {
+      const candidate = await prisma.user.findFirst({
+        where: { telegramCode: code.trim() },
         include: { company: true },
       })
+
+      if (!candidate) {
+        return NextResponse.json(
+          { error: 'Invalid or already used linking code.' },
+          { status: 400 }
+        )
+      }
+
+      user = candidate
     }
 
     if (!user || !user.company) {
@@ -124,7 +125,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
-    // Update Telegram linkage if not already
     if (!user.telegramLinked || user.telegramChatId !== telegramId) {
       await prisma.user.update({
         where: { id: user.id },
@@ -136,7 +136,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       })
     }
 
-    // Create session
     const token = signToken({ userId: user.id, companyId: user.companyId })
     await setSessionCookie(token)
 
@@ -154,6 +153,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       success: true,
       user: {
         id: user.id,
+        companyId: user.companyId,
         fullName: user.fullName,
         email: user.email,
         role: user.role,

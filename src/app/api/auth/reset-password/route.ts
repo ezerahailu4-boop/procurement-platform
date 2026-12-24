@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { hashPassword } from '@/lib/auth'
+import { logActivity, getClientIP } from '@/lib/security'
 import { resetPasswordSchema } from '@/lib/validations'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
@@ -23,6 +24,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
+    if (user.status === 'DEACTIVATED') {
+      return NextResponse.json(
+        { error: 'This account has been deactivated. Contact your administrator.' },
+        { status: 403 }
+      )
+    }
+
     const passwordHash = await hashPassword(password)
 
     await prisma.user.update({
@@ -31,8 +39,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         passwordHash,
         passwordResetToken: null,
         passwordResetExpires: null,
-        status: 'ACTIVE',
+        failedLoginAttempts: 0,
+        lockedUntil: null,
       },
+    })
+
+    await logActivity({
+      companyId: user.companyId,
+      userId: user.id,
+      action: 'PASSWORD_RESET_COMPLETED',
+      entity: 'User',
+      entityId: user.id,
+      channel: 'WEBSITE',
+      ipAddress: getClientIP(req),
     })
 
     return NextResponse.json({ message: 'Password reset successfully' })

@@ -1,13 +1,13 @@
 "use client"
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/components/ui/toaster'
-import { Plus, Search, RefreshCw, MoreHorizontal, X } from 'lucide-react'
+import { Plus, Pencil } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 
 interface Category {
@@ -29,32 +28,29 @@ export default function CategoriesPage() {
   const { user } = useSession()
   const { toast } = useToast()
   const [categories, setCategories] = useState<Category[]>([])
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [openDialog, setOpenDialog] = useState(false)
   const [dialogMode, setDialogMode] = useState<'create' | 'edit'>('create')
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null)
   const [formName, setFormName] = useState('')
 
-  const isAdmin = user?.role === 'COMPANY_ADMIN'
+  const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN'
 
-  useEffect(() => {
-    fetchCategories()
-  }, [])
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
-      const res = await fetch('/api/categories')
+      const url = isPlatformAdmin ? '/api/categories?includeInactive=true' : '/api/categories'
+      const res = await fetch(url)
       if (res.ok) {
-        const data = await res.json()
-        setCategories(data)
+        setCategories(await res.json())
       }
     } catch {
       toast({ title: 'Error', description: 'Failed to load categories' })
-    } finally {
-      setLoading(false)
     }
-  }
+  }, [isPlatformAdmin, toast])
+
+  useEffect(() => {
+    fetchCategories()
+  }, [fetchCategories])
 
   const handleSave = async () => {
     if (!formName.trim()) return
@@ -63,7 +59,7 @@ export default function CategoriesPage() {
         const res = await fetch('/api/categories', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: formName, active: true }),
+          body: JSON.stringify({ name: formName.trim(), active: true }),
         })
         if (res.ok) {
           toast({ title: 'Success', description: 'Category created' })
@@ -74,14 +70,13 @@ export default function CategoriesPage() {
           const err = await res.json()
           toast({ title: 'Error', description: err.error || 'Failed to create category' })
         }
-      } else {
-        if (!selectedCategory) return
+      } else if (selectedCategory) {
         const res = await fetch(
           `/api/categories?action=update&id=${selectedCategory.id}`,
           {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ name: formName }),
+            body: JSON.stringify({ name: formName.trim() }),
           }
         )
         if (res.ok) {
@@ -128,13 +123,15 @@ export default function CategoriesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Categories & Units</h1>
           <p className="text-muted-foreground">
-            Manage product categories (soft delete only — never hard delete)
+            Product categories and measurement units (soft delete only — never hard delete)
           </p>
         </div>
-        {isAdmin && (
+        {isPlatformAdmin && (
           <Button
             onClick={() => {
               setDialogMode('create')
+              setSelectedCategory(null)
+              setFormName('')
               setOpenDialog(true)
             }}
           >
@@ -173,26 +170,29 @@ export default function CategoriesPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <Badge active={cat.active} />
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleToggle(cat)}
-                    >
-                      {cat.active ? 'Deactivate' : 'Reactivate'}
-                    </Button>
-                    {isAdmin && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setSelectedCategory(cat)
-                          setFormName(cat.name)
-                          setDialogMode('edit')
-                          setOpenDialog(true)
-                        }}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
+                    {isPlatformAdmin && (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleToggle(cat)}
+                        >
+                          {cat.active ? 'Deactivate' : 'Reactivate'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          aria-label={`Edit ${cat.name}`}
+                          onClick={() => {
+                            setSelectedCategory(cat)
+                            setFormName(cat.name)
+                            setDialogMode('edit')
+                            setOpenDialog(true)
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </div>
@@ -246,39 +246,38 @@ export default function CategoriesPage() {
         </Card>
       </div>
 
-      <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogTrigger asChild>
-          <Button variant="secondary">Open</Button>
-        </DialogTrigger>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {dialogMode === 'create' ? 'Create Category' : 'Edit Category'}
-            </DialogTitle>
-            <DialogDescription>
-              Category names must be unique. Categories are never deleted — only deactivated.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Category name*</Label>
-              <Input
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="e.g. Electronics"
-              />
+      {isPlatformAdmin && (
+        <Dialog open={openDialog} onOpenChange={setOpenDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {dialogMode === 'create' ? 'Create Category' : 'Edit Category'}
+              </DialogTitle>
+              <DialogDescription>
+                Category names must be unique. Categories are never deleted — only deactivated.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>Category name*</Label>
+                <Input
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="e.g. Electronics"
+                />
+              </div>
             </div>
-          </div>
-          <DialogFooter>
-            <Button onClick={() => setOpenDialog(false)} variant="outline">
-              Cancel
-            </Button>
-            <Button onClick={handleSave} disabled={!formName.trim()}>
-              {dialogMode === 'create' ? 'Create' : 'Save'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <DialogFooter>
+              <Button onClick={() => setOpenDialog(false)} variant="outline">
+                Cancel
+              </Button>
+              <Button onClick={handleSave} disabled={!formName.trim()}>
+                {dialogMode === 'create' ? 'Create' : 'Save'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }

@@ -145,6 +145,7 @@ export default function RegisterPage() {
                   accept=".pdf,.jpg,.jpeg,.png"
                   maxSizeMB={5}
                   imageOnly={false}
+                  folder="licences"
                   onUpload={(result) => setTradeLicenceUrl(result.url)}
                 />
                 {errors.tradeLicenceUrl && <p className="text-sm text-destructive">{errors.tradeLicenceUrl.message}</p>}

@@ -1,15 +1,24 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { categorySchema } from '@/lib/validations'
 
-// GET /api/categories - list categories (public read)
-export async function GET(): Promise<NextResponse> {
+// GET /api/categories - list categories (public read of active; platform admin can include inactive)
+export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
+    const { searchParams } = new URL(req.url)
+    const includeInactive = searchParams.get('includeInactive') === 'true'
+
+    let showAll = false
+    if (includeInactive) {
+      const user = await getSessionUser()
+      showAll = !!user && isPlatformAdmin(user)
+    }
+
     const categories = await prisma.category.findMany({
-      where: { active: true },
+      where: showAll ? undefined : { active: true },
       orderBy: { name: 'asc' },
     })
     return NextResponse.json(categories)
@@ -22,10 +31,10 @@ export async function GET(): Promise<NextResponse> {
   }
 }
 
-// POST /api/categories - create category (platform admin)
+// POST /api/categories - create category (platform admin only)
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
-    if (sessionUser.role !== 'COMPANY_ADMIN') {
+    if (!isPlatformAdmin(sessionUser)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -72,20 +81,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }
 
-// PATCH /api/categories/:id - update/deactivate category
+// PATCH /api/categories - update/deactivate/reactivate category (platform admin only)
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
-    if (sessionUser.role !== 'COMPANY_ADMIN') {
+    if (!isPlatformAdmin(sessionUser)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     try {
       const { searchParams } = new URL(req.url)
       const id = searchParams.get('id')
-      const action = searchParams.get('action') // deactivate | reactivate | update
+      const action = searchParams.get('action')
 
       if (!id) {
         return NextResponse.json({ error: 'Missing category id' }, { status: 400 })
@@ -125,11 +134,12 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
       }
 
       const body = await req.json()
+      const parsed = categorySchema.partial().parse(body)
       const updated = await prisma.category.update({
         where: { id },
         data: {
-          name: body.name ?? category.name,
-          active: body.active ?? category.active,
+          name: parsed.name ?? category.name,
+          active: parsed.active ?? category.active,
         },
       })
 
@@ -145,16 +155,22 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
 
       return NextResponse.json(updated)
     } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          { error: 'Validation error', details: error.flatten().fieldErrors },
+          { status: 400 }
+        )
+      }
       console.error('Update category error:', error)
       return NextResponse.json(
         { error: 'Something went wrong. Try again.' },
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }
 
-// DELETE /api/categories/:id - never hard delete (soft delete only)
+// DELETE /api/categories - never hard delete (soft delete only)
 export async function DELETE(): Promise<NextResponse> {
   return NextResponse.json(
     { error: 'Categories cannot be deleted. Use deactivate instead.' },

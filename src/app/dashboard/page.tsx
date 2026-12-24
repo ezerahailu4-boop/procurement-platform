@@ -1,11 +1,12 @@
 "use client"
 
 import { useEffect, useState } from 'react'
+import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/components/ui/toaster'
-import { Users, ShieldCheck, Bell, Activity, Clock, LayoutDashboard, Building2 } from 'lucide-react'
+import { Users, ShieldCheck, Activity, LayoutDashboard, Building2 } from 'lucide-react'
 
 interface DashboardStats {
   company: { id: string; name: string; status: string; type: string; createdAt: string } | null
@@ -17,43 +18,58 @@ interface DashboardStats {
   }
 }
 
+interface ActivityLogItem {
+  id: string
+  action: string
+  entity: string
+  channel: string
+  createdAt: string
+  user: { fullName: string; email: string } | null
+}
+
 export default function DashboardPage() {
   const { user } = useSession()
   const { toast } = useToast()
   const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [recentLogs, setRecentLogs] = useState<ActivityLogItem[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetchStats()
-  }, [])
+    const loadDashboard = async () => {
+      try {
+        const [statsRes, logsRes] = await Promise.all([
+          fetch('/api/dashboard/stats'),
+          fetch('/api/activity-logs?limit=5'),
+        ])
 
-  const fetchStats = async () => {
-    try {
-      const res = await fetch('/api/dashboard/stats')
-      if (res.ok) {
-        const data = await res.json()
-        setStats(data)
-      } else {
-        toast({ title: 'Error', description: 'Failed to load dashboard data' })
+        if (statsRes.ok) {
+          setStats(await statsRes.json())
+        } else {
+          toast({ title: 'Error', description: 'Failed to load dashboard data' })
+        }
+
+        if (logsRes.ok) {
+          setRecentLogs(await logsRes.json())
+        }
+      } catch {
+        toast({ title: 'Error', description: 'Something went wrong' })
+      } finally {
+        setLoading(false)
       }
-    } catch {
-      toast({ title: 'Error', description: 'Something went wrong' })
-    } finally {
-      setLoading(false)
     }
-  }
+
+    loadDashboard()
+  }, [toast])
 
   if (loading) {
     return (
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Welcome back, {user?.fullName}
-          </p>
+          <p className="text-muted-foreground">Welcome back, {user?.fullName}</p>
         </div>
         <div className="flex flex-col items-center justify-center py-20">
-          <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
+          <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
           <p className="mt-4 text-muted-foreground">Loading dashboard...</p>
         </div>
       </div>
@@ -65,9 +81,7 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            Welcome back, {user?.fullName}
-          </p>
+          <p className="text-muted-foreground">Welcome back, {user?.fullName}</p>
         </div>
         <div className="bg-destructive/10 border border-destructive/50 rounded-lg p-4">
           <h3 className="text-sm font-medium text-destructive">Unable to load dashboard</h3>
@@ -100,7 +114,8 @@ export default function DashboardPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
         <p className="text-muted-foreground">
-          Welcome back, {user?.fullName}. Here&apos;s what&apos;s happening with your company.
+          Welcome back, {user?.fullName}. Here&apos;s what&apos;s happening with{' '}
+          {stats.company?.name || 'your company'}.
         </p>
       </div>
 
@@ -108,11 +123,11 @@ export default function DashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle>Company Status</CardTitle>
-            <CardDescription>{stats.company?.status}</CardDescription>
+            <CardDescription>{stats.company?.type || 'COMPANY'}</CardDescription>
           </CardHeader>
           <CardFooter className="flex items-center justify-between">
-            <span className="text-sm font-medium">Company type</span>
-            <span className={`text-sm font-semibold ${statusColor(stats.company?.status ?? 'PENDING')}`}>
+            <span className="text-sm font-medium">Status</span>
+            <span className={`px-2 py-0.5 rounded text-xs font-semibold ${statusColor(stats.company?.status ?? 'PENDING')}`}>
               {stats.company?.status ?? 'PENDING'}
             </span>
           </CardFooter>
@@ -124,8 +139,10 @@ export default function DashboardPage() {
             <CardDescription>Users in your company</CardDescription>
           </CardHeader>
           <CardFooter className="flex items-center justify-between">
-            <span className="text-sm font-medium">Active users</span>
-            <span className="text-sm font-semibold">{stats.stats.activeUsers}</span>
+            <span className="text-sm font-medium">Active / Total</span>
+            <span className="text-sm font-semibold">
+              {stats.stats.activeUsers} / {stats.stats.totalUsers}
+            </span>
           </CardFooter>
         </Card>
 
@@ -135,9 +152,9 @@ export default function DashboardPage() {
             <CardDescription>Bot notifications status</CardDescription>
           </CardHeader>
           <CardFooter className="flex items-center justify-between">
-            <span className="text-sm font-medium">Linked</span>
+            <span className="text-sm font-medium">Your account</span>
             <span className={`text-sm font-semibold ${user?.telegramLinked ? 'text-green-600' : 'text-muted-foreground'}`}>
-              {user?.telegramLinked ? 'Yes' : 'No'}
+              {user?.telegramLinked ? 'Linked' : 'Not linked'}
             </span>
           </CardFooter>
         </Card>
@@ -161,89 +178,63 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/users'}
-                className="flex flex-col items-center gap-2 px-3 py-4"
-              >
-                <Users className="h-5 w-5" />
-                <span className="text-sm font-medium">Manage Users</span>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/companies'}
-                className="flex flex-col items-center gap-2 px-3 py-4"
-              >
-                <Building2 className="h-5 w-5" />
-                <span className="text-sm font-medium">Company Info</span>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/supplier'}
-                className="flex flex-col items-center gap-2 px-3 py-4"
-              >
-                <ShieldCheck className="h-5 w-5" />
-                <span className="text-sm font-medium">Supplier Profile</span>
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => window.location.href = '/categories'}
-                className="flex flex-col items-center gap-2 px-3 py-4"
-              >
-                <LayoutDashboard className="h-5 w-5" />
-                <span className="text-sm font-medium">Categories</span>
-              </Button>
+              <Link href="/users" className="no-underline hover:no-underline">
+                <Button variant="outline" className="w-full h-auto flex flex-col items-center gap-2 px-3 py-4">
+                  <Users className="h-5 w-5" />
+                  <span className="text-sm font-medium">Manage Users</span>
+                </Button>
+              </Link>
+              <Link href="/companies" className="no-underline hover:no-underline">
+                <Button variant="outline" className="w-full h-auto flex flex-col items-center gap-2 px-3 py-4">
+                  <Building2 className="h-5 w-5" />
+                  <span className="text-sm font-medium">Company Info</span>
+                </Button>
+              </Link>
+              <Link href="/supplier" className="no-underline hover:no-underline">
+                <Button variant="outline" className="w-full h-auto flex flex-col items-center gap-2 px-3 py-4">
+                  <ShieldCheck className="h-5 w-5" />
+                  <span className="text-sm font-medium">Supplier Profile</span>
+                </Button>
+              </Link>
+              <Link href="/categories" className="no-underline hover:no-underline">
+                <Button variant="outline" className="w-full h-auto flex flex-col items-center gap-2 px-3 py-4">
+                  <LayoutDashboard className="h-5 w-5" />
+                  <span className="text-sm font-medium">Categories</span>
+                </Button>
+              </Link>
             </div>
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader>
-            <CardTitle>Recent Activity</CardTitle>
-            <CardDescription>Latest actions in your company</CardDescription>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <div>
+              <CardTitle>Recent Activity</CardTitle>
+              <CardDescription>Latest actions in your company</CardDescription>
+            </div>
+            <Link href="/notifications" className="text-sm font-medium text-primary">
+              View all
+            </Link>
           </CardHeader>
           <CardContent>
-            <div className="space-y-3">
-              <div className="flex items-start gap-3">
-                <Activity className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium">Company registered</p>
-                  <p className="text-xs text-muted-foreground">
-                    Your company was registered and is pending verification
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-start gap-3">
-                <Clock className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                <div>
-                  <p className="text-sm font-medium">Session started</p>
-                  <p className="text-xs text-muted-foreground">
-                    You logged in at {new Date().toLocaleTimeString()}
-                  </p>
-                </div>
-              </div>
-              {user?.telegramLinked ? (
-                <div className="flex items-start gap-3">
-                  <Bell className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium">Telegram connected</p>
-                    <p className="text-xs text-muted-foreground">
-                      Notifications are enabled via Telegram bot
-                    </p>
+            {recentLogs.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4">No activity logged yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {recentLogs.map((log) => (
+                  <div key={log.id} className="flex items-start gap-3">
+                    <Activity className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-medium truncate">{log.action.replaceAll('_', ' ')}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {log.user?.fullName || 'System'} • {log.channel} •{' '}
+                        {new Date(log.createdAt).toLocaleString()}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              ) : (
-                <div className="flex items-start gap-3">
-                  <Bell className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-medium">Telegram not linked</p>
-                    <p className="text-xs text-muted-foreground">
-                      Link your Telegram to receive notifications
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>

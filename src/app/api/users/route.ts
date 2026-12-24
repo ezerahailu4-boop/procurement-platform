@@ -1,15 +1,14 @@
+import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
-import { userCreateSchema, acceptInviteSchema } from '@/lib/validations'
-import { hashPassword } from '@/lib/auth'
-import * as crypto from 'crypto'
+import { userCreateSchema } from '@/lib/validations'
 import { sendInviteEmail, sendTelegramCodeEmail } from '@/lib/email'
 
 // GET /api/users - list users in company
-export async function GET(req: NextRequest): Promise<NextResponse> {
+export async function GET(): Promise<NextResponse> {
   try {
     const user = await getSessionUser()
     if (!user) {
@@ -35,7 +34,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       },
     })
 
-    // Map permissions string to array
     const mappedUsers = users.map((u) => ({
       ...u,
       permissions: u.permissions ? u.permissions.split(',').filter(Boolean) : [],
@@ -54,7 +52,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 // POST /api/users - create a user (company admin)
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
-    if (sessionUser.role !== 'COMPANY_ADMIN') {
+    if (sessionUser.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(sessionUser)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -62,7 +60,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const body = await req.json()
       const data = userCreateSchema.parse(body)
 
-      // Check if email already exists in this company
       const existing = await prisma.user.findFirst({
         where: { companyId: sessionUser.companyId, email: data.email },
       })
@@ -70,11 +67,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Email already exists in this company' }, { status: 409 })
       }
 
-      // Generate invite token (valid 72 hours)
+      const company = await prisma.company.findUnique({
+        where: { id: sessionUser.companyId },
+        select: { name: true },
+      })
+      const companyName = company?.name || 'Procurement Platform'
+
       const inviteToken = crypto.randomBytes(32).toString('hex')
       const inviteExpires = new Date(Date.now() + 72 * 60 * 60 * 1000)
-
-      // Generate Telegram code (long, random, works once)
       const telegramCode = crypto.randomBytes(24).toString('hex')
 
       const user = await prisma.user.create({
@@ -82,10 +82,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           companyId: sessionUser.companyId,
           fullName: data.fullName,
           email: data.email,
-          phone: '',
+          phone: data.phone ?? '',
           role: data.role,
           permissions: data.permissions.join(','),
           signaturesNeeded: data.signaturesNeeded ?? 1,
+          signatureImageUrl: data.signatureImageUrl ?? null,
           status: 'INVITED',
           inviteToken,
           inviteExpires,
@@ -105,27 +106,37 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         ipAddress: getClientIP(req),
       })
 
-      const inviteUrl = `${process.env.NEXT_PUBLIC_APP_URL}/auth/accept-invite?token=${inviteToken}`
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin
+      const inviteUrl = `${appUrl}/auth/accept-invite?token=${inviteToken}`
 
-      await sendInviteEmail({
-        to: user.email,
-        fullName: user.fullName,
-        companyName: '', // will be filled by email service or frontend
-        inviteUrl,
-      })
+      let emailSent = true
+      try {
+        await sendInviteEmail({
+          to: user.email,
+          fullName: user.fullName,
+          companyName,
+          inviteUrl,
+        })
 
-      await sendTelegramCodeEmail({
-        to: user.email,
-        fullName: user.fullName,
-        companyName: '',
-        telegramCode,
-      })
+        await sendTelegramCodeEmail({
+          to: user.email,
+          fullName: user.fullName,
+          companyName,
+          telegramCode,
+        })
+      } catch (emailErr) {
+        emailSent = false
+        console.error('Failed to send invite/telegram emails:', emailErr)
+      }
 
       return NextResponse.json({
-        message: 'User created. Invite and Telegram code sent.',
+        message: emailSent
+          ? 'User created. Invite and Telegram code sent.'
+          : 'User created, but email delivery failed. Check SMTP settings.',
         userId: user.id,
         inviteExpires,
-      })
+        emailSent,
+      }, { status: 201 })
     } catch (error) {
       if (error instanceof z.ZodError) {
         return NextResponse.json(
@@ -139,20 +150,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }
 
-// PATCH /api/users/:id - update user or deactivate
+// PATCH /api/users - update user or deactivate/reactivate
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
-    if (sessionUser.role !== 'COMPANY_ADMIN') {
+    if (sessionUser.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(sessionUser)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     try {
       const { searchParams } = new URL(req.url)
       const id = searchParams.get('id')
-      const action = searchParams.get('action') // deactivate | reactivate | update
+      const action = searchParams.get('action')
 
       if (!id) {
         return NextResponse.json({ error: 'Missing user id' }, { status: 400 })
@@ -164,7 +175,6 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
       }
 
       if (action === 'deactivate') {
-        // Last admin cannot be deactivated
         if (targetUser.role === 'COMPANY_ADMIN') {
           const adminCount = await prisma.user.count({
             where: { companyId: sessionUser.companyId, role: 'COMPANY_ADMIN', status: 'ACTIVE' },
@@ -179,7 +189,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
 
         await prisma.user.update({
           where: { id },
-          data: { status: 'DEACTIVATED', telegramLinked: false },
+          data: { status: 'DEACTIVATED', telegramLinked: false, telegramChatId: null },
         })
 
         await logActivity({
@@ -214,13 +224,20 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ message: 'User reactivated' })
       }
 
-      // update permissions
       const body = await req.json()
-      if (body.permissions) {
-        await prisma.user.update({
-          where: { id },
-          data: { permissions: body.permissions.join(',') },
-        })
+      const updateData: { permissions?: string; role?: string; signaturesNeeded?: number } = {}
+      if (Array.isArray(body.permissions)) {
+        updateData.permissions = body.permissions.filter((p: unknown) => typeof p === 'string').join(',')
+      }
+      if (typeof body.role === 'string' && body.role.length > 0 && body.role !== 'PLATFORM_ADMIN') {
+        updateData.role = body.role
+      }
+      if (typeof body.signaturesNeeded === 'number' && body.signaturesNeeded >= 1) {
+        updateData.signaturesNeeded = Math.floor(body.signaturesNeeded)
+      }
+
+      if (Object.keys(updateData).length > 0) {
+        await prisma.user.update({ where: { id }, data: updateData })
       }
 
       return NextResponse.json({ message: 'User updated' })
@@ -231,13 +248,13 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }
 
-// DELETE /api/users/:id - delete user (soft via deactivate)
+// DELETE /api/users - soft delete (deactivate)
 export async function DELETE(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (sessionUser, req) => {
-    if (sessionUser.role !== 'COMPANY_ADMIN') {
+    if (sessionUser.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(sessionUser)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -268,7 +285,7 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
 
       await prisma.user.update({
         where: { id },
-        data: { status: 'DEACTIVATED', telegramLinked: false },
+        data: { status: 'DEACTIVATED', telegramLinked: false, telegramChatId: null },
       })
 
       await logActivity({
@@ -289,5 +306,5 @@ export async function DELETE(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }

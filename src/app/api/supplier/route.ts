@@ -70,6 +70,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           where: { companyId: sessionUser.companyId },
           data: {
             categories: data.categoryIds.join(','),
+            logoUrl: data.logoUrl ?? existing.logoUrl,
             proformaPrefix: data.proformaPrefix,
             deliveryOffered: data.deliveryOffered,
             freeDeliveryAbove,
@@ -82,6 +83,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           data: {
             companyId: sessionUser.companyId,
             categories: data.categoryIds.join(','),
+            logoUrl: data.logoUrl ?? null,
             proformaPrefix: data.proformaPrefix,
             deliveryOffered: data.deliveryOffered,
             freeDeliveryAbove,

@@ -14,10 +14,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Plus, Search, RefreshCw, MoreHorizontal, X, Mail, Phone, ShieldAlert } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { FileUpload } from '@/components/upload/file-upload'
 
 interface User {
@@ -65,7 +64,7 @@ export default function UsersPage() {
     email: '',
     phone: '',
     role: 'PURCHASER',
-    permissions: [] as string[],
+    permissions: ['PURCHASER'] as string[],
     signaturesNeeded: 1,
   })
 
@@ -232,9 +231,6 @@ export default function UsersPage() {
                             Reactivate
                           </Button>
                         )}
-                        <Button size="sm" variant="outline" onClick={() => {}}>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
                       </div>
                     </td>
                   </tr>
@@ -253,9 +249,6 @@ export default function UsersPage() {
       </Card>
 
       <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-        <DialogTrigger asChild>
-          <Button variant="secondary">Open</Button>
-        </DialogTrigger>
         <DialogContent className="w-[500px]">
           <DialogHeader>
             <DialogTitle>
@@ -373,7 +366,10 @@ export default function UsersPage() {
             <Button onClick={() => setOpenDialog(false)} variant="outline">
               Cancel
             </Button>
-            <Button onClick={handleCreate} disabled={!formData.email || !formData.fullName}>
+            <Button
+              onClick={handleCreate}
+              disabled={!formData.email || !formData.fullName || formData.permissions.length === 0}
+            >
               {dialogMode === 'create' ? 'Send Invite' : 'Save Changes'}
             </Button>
           </DialogFooter>

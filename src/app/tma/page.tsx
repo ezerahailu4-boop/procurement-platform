@@ -1,782 +1,379 @@
 "use client"
 
 import Script from 'next/script'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { WebApp, user, initData, isTelegram, getThemeColors, TelegramUser } from '@/lib/tma/webapp'
-import { Card } from '@/components/ui/card'
+import { getWebApp, getInitData, getTelegramUser, type TelegramUser } from '@/lib/tma/webapp'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import {
   LayoutDashboard,
   Users,
   Building2,
   ShieldCheck,
-  Mail,
-  Phone,
   Bell,
   LogOut,
   ArrowRight,
   User as UserIcon,
   LogIn,
+  Send,
 } from 'lucide-react'
 
-const THEME = getThemeColors()
+interface PlatformUser {
+  id: string
+  companyId: string
+  fullName: string
+  email: string
+  role: string
+  telegramLinked: boolean
+}
+
+interface CompanyInfo {
+  id: string
+  name: string
+  status: string
+  type: string
+}
 
 export default function TMAPage() {
   const router = useRouter()
-  const [theme, setTheme] = useState<'light' | 'dark'>('light')
+  const [scriptLoaded, setScriptLoaded] = useState(false)
   const [isReady, setIsReady] = useState(false)
-  const [userData, setUserData] = useState<TelegramUser | null>(null)
-  const [platformUser, setPlatformUser] = useState<any>(null)
-  const [loading, setLoading] = useState(false)
+  const [tgUser, setTgUser] = useState<TelegramUser | null>(null)
+  const [platformUser, setPlatformUser] = useState<PlatformUser | null>(null)
+  const [company, setCompany] = useState<CompanyInfo | null>(null)
+  const [activeUsers, setActiveUsers] = useState<number>(0)
+  const [linkCode, setLinkCode] = useState('')
+  const [authError, setAuthError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (WebApp) {
-      WebApp.ready()
-      WebApp.expand()
-      setTheme(WebApp.colorScheme === 'dark' ? 'dark' : 'light')
-      setUserData(user || null)
-      setIsReady(true)
+  const getAppOrigin = () =>
+    (typeof window !== 'undefined' && window.location.origin) ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    ''
 
-      WebApp.onEvent('themeChanged', () => {
-        if (WebApp) setTheme(WebApp.colorScheme === 'dark' ? 'dark' : 'light')
-      })
-    } else {
-      setIsReady(true)
+  const loadStats = useCallback(async () => {
+    try {
+      const res = await fetch('/api/dashboard/stats')
+      if (res.ok) {
+        const data = await res.json()
+        setActiveUsers(data.stats?.activeUsers ?? 0)
+        if (data.company) setCompany(data.company)
+      }
+    } catch {
+      // Ignore stats error in mini app
     }
   }, [])
 
-  useEffect(() => {
-    if (!isReady) return
-    checkPlatformUser()
-  }, [isReady])
+  const authenticateWithTelegram = useCallback(
+    async (code?: string) => {
+      const initData = getInitData()
+      if (!initData) return
 
-  const checkPlatformUser = async () => {
-    if (!userData) return
-    try {
-      const res = await fetch('/api/auth/me', {
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Telegram-Init-Data': initData,
-          'X-Telegram-User-Id': String(userData.id),
-        },
-      })
-      if (res.ok) {
+      setSubmitting(true)
+      setAuthError('')
+      try {
+        const res = await fetch('/api/auth/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData, code }),
+        })
+
         const data = await res.json()
-        setPlatformUser(data.user)
+        if (res.ok) {
+          setPlatformUser(data.user)
+          setCompany(data.company)
+          setLinkCode('')
+          await loadStats()
+        } else if (res.status !== 404 || code) {
+          setAuthError(data.error || 'Authentication failed')
+        }
+      } catch {
+        if (code) setAuthError('Network error. Please try again.')
+      } finally {
+        setSubmitting(false)
       }
-    } catch {
-      // User not linked yet
+    },
+    [loadStats]
+  )
+
+  useEffect(() => {
+    const wa = getWebApp()
+    if (wa) {
+      wa.ready()
+      wa.expand()
+      document.documentElement.classList.toggle('dark', wa.colorScheme === 'dark')
+      setTgUser(getTelegramUser() ?? null)
+      const onThemeChange = () => {
+        const current = getWebApp()
+        if (current) {
+          document.documentElement.classList.toggle('dark', current.colorScheme === 'dark')
+        }
+      }
+      wa.onEvent('themeChanged', onThemeChange)
+      setIsReady(true)
+      authenticateWithTelegram()
+      return () => {
+        wa.offEvent('themeChanged', onThemeChange)
+      }
+    } else if (scriptLoaded) {
+      setIsReady(true)
     }
-  }
+  }, [scriptLoaded, authenticateWithTelegram])
 
-  const handleLogin = async () => {
-    if (!isReady || !WebApp) return
-    WebApp.openLink(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/auth/login`)
-  }
+  // Fallback so the page doesn't stay stuck loading outside Telegram
+  useEffect(() => {
+    const timer = setTimeout(() => setIsReady(true), 800)
+    return () => clearTimeout(timer)
+  }, [])
 
-  const handleRegister = async () => {
-    if (!isReady || !WebApp) return
-    WebApp.openLink(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/auth/register`)
-  }
-
-  const handleLinkTelegram = async () => {
-    if (!isReady || !WebApp) return
-    WebApp.openLink(`${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3001'}/telegram-link`)
+  const openExternal = (path: string) => {
+    const url = `${getAppOrigin()}${path}`
+    const wa = getWebApp()
+    if (wa?.openLink) {
+      wa.openLink(url)
+    } else {
+      router.push(path)
+    }
   }
 
   const handleLogout = async () => {
-    setLoading(true)
+    setSubmitting(true)
     try {
       await fetch('/api/auth/login', { method: 'DELETE' })
       setPlatformUser(null)
-      router.push('/tma')
-    } catch {
-      setLoading(false)
+      setCompany(null)
+      setActiveUsers(0)
+    } finally {
+      setSubmitting(false)
     }
-  }
-
-  const handleBack = () => {
-    if (WebApp) WebApp.close()
   }
 
   if (!isReady) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-[#ffffff]">
-        <div className="h-8 w-8 animate-spin text-primary" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
       </div>
     )
   }
 
-  const isDark = theme === 'dark'
-  const bgColor = isDark ? '#0f172a' : '#ffffff'
-  const textColor = isDark ? '#f8fafc' : '#111827'
-  const mutedColor = isDark ? '#94a3b8' : '#6b7280'
-  const cardBg = isDark ? '#1e293b' : '#f8fafc'
+  const hasInitData = !!getInitData()
 
   return (
-    <div
-      style={{
-        backgroundColor: bgColor,
-        color: textColor,
-        fontFamily:
-          '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-        height: '100vh',
-        width: '100%',
-        margin: 0,
-        padding: 0,
-        display: 'flex',
-        flexDirection: 'column',
-      }}
-    >
-      <Script src="https://telegram.org/js/telegram-web-app.js" strategy="beforeInteractive" />
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
+      <Script
+        src="https://telegram.org/js/telegram-web-app.js"
+        strategy="afterInteractive"
+        onLoad={() => setScriptLoaded(true)}
+      />
 
-      {/* Header */}
-      <div
-        style={{
-          padding: '12px 16px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-          backgroundColor: bgColor,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div
-            style={{
-              width: 32,
-              height: 32,
-              background: THEME.button || '#2563eb',
-              borderRadius: 8,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <ShieldCheck size={16} color="#ffffff" />
+      <header className="flex items-center justify-between border-b px-4 py-3">
+        <div className="flex items-center gap-2">
+          <div className="h-8 w-8 rounded-lg bg-primary text-primary-foreground flex items-center justify-center">
+            <ShieldCheck className="h-4 w-4" />
           </div>
-          <div style={{ fontSize: 16, fontWeight: 700, color: textColor }}>
-            Procurement
-          </div>
+          <span className="font-bold text-base">Procurement</span>
         </div>
-        <button
-          onClick={handleBack}
-          style={{
-            background: 'transparent',
-            border: 'none',
-            color: mutedColor,
-            cursor: 'pointer',
-            padding: 4,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <ArrowRight size={18} style={{ transform: 'rotate(180deg)' }}/>
-        </button>
-      </div>
+        {getWebApp() && (
+          <Button variant="ghost" size="sm" onClick={() => getWebApp()?.close()}>
+            Close
+          </Button>
+        )}
+      </header>
 
-      {/* Content */}
-      <div
-        style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: 16,
-        }}
-      >
+      <main className="flex-1 p-4 space-y-4 max-w-lg mx-auto w-full">
         {!platformUser ? (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Welcome Card */}
-            <Card
-              style={{
-                backgroundColor: cardBg,
-                border: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-                borderRadius: 12,
-                padding: 16,
-              }}
-            >
-              <div style={{ textAlign: 'center', marginBottom: 16 }}>
-                <div
-                  style={{
-                    width: 48,
-                    height: 48,
-                    background: isDark ? '#1e293b' : '#f1f5f9',
-                    borderRadius: 12,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    margin: '0 auto 12px',
-                  }}
-                >
-                  <Phone size={24} color={THEME.button || '#2563eb'} />
+          <>
+            <Card>
+              <CardHeader className="text-center">
+                <div className="mx-auto mb-2 h-12 w-12 rounded-xl bg-muted flex items-center justify-center">
+                  <Send className="h-6 w-6 text-primary" />
                 </div>
-                <h1
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: textColor,
-                    margin: '0 0 8px 0',
-                  }}
-                >
-                  Welcome to Procurement
-                </h1>
-                <p
-                  style={{
-                    fontSize: 14,
-                    color: mutedColor,
-                    margin: '0',
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Connect your Telegram to your company account and manage procurement on the go.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {userData ? (
-                  <>
-                    <button
-                      onClick={handleLinkTelegram}
-                      style={{
-                        width: '100%',
-                        padding: 12,
-                        background: THEME.button || '#2563eb',
-                        color: THEME.buttonText || '#ffffff',
-                        border: 'none',
-                        borderRadius: 8,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <Phone size={16} />
-                      Link Telegram Account
-                    </button>
-                    <p
-                      style={{
-                        fontSize: 12,
-                        color: mutedColor,
-                        textAlign: 'center',
-                        margin: '0',
-                      }}
-                    >
-                      Your Telegram ID: {userData.id}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={handleLogin}
-                      style={{
-                        width: '100%',
-                        padding: 12,
-                        background: THEME.button || '#2563eb',
-                        color: THEME.buttonText || '#ffffff',
-                        border: 'none',
-                        borderRadius: 8,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <LogIn size={16} />
-                      Sign In
-                    </button>
-                    <Separator
-                      style={{
-                        margin: '8px 0',
-                        borderColor: isDark ? '#334155' : '#e5e7eb',
-                      }}
-                    />
-                    <button
-                      onClick={handleRegister}
-                      style={{
-                        width: '100%',
-                        padding: 12,
-                        background: 'transparent',
-                        color: THEME.button || '#2563eb',
-                        border: `1px solid ${THEME.button || '#2563eb'}`,
-                        borderRadius: 8,
-                        fontSize: 14,
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                      }}
-                    >
-                      <UserIcon size={16} />
-                      Register Company
-                    </button>
-                  </>
-                )}
-              </div>
-            </Card>
-
-            {/* Quick Info */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 12,
-              }}
-            >
-              <InfoCard
-                title="Total Users"
-                value="—"
-                icon={<Users size={20} color={mutedColor} />}
-              />
-              <InfoCard
-                title="Companies"
-                value="—"
-                icon={<Building2 size={20} color={mutedColor} />}
-              />
-            </div>
-
-            {/* Features */}
-            <div style={{ marginTop: 20 }}>
-              <h3
-                style={{
-                  fontSize: 14,
-                  fontWeight: 600,
-                  color: textColor,
-                  marginBottom: 12,
-                }}
-              >
-                Features
-              </h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <FeatureItem
-                  icon={<ShieldCheck size={16} color={THEME.button || '#2563eb'} />}
-                  title="Company Verification"
-                  desc="Register and verify your company"
-                />
-                <FeatureItem
-                  icon={<Users size={16} color={THEME.button || '#2563eb'} />}
-                  title="User Management"
-                  desc="Invite and manage team members"
-                />
-                <FeatureItem
-                  icon={<Mail size={16} color={THEME.button || '#2563eb'} />}
-                  title="Telegram Notifications"
-                  desc="Receive alerts via Telegram bot"
-                />
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* User Header */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                padding: 16,
-                backgroundColor: cardBg,
-                borderRadius: 12,
-                border: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-              }}
-            >
-              <div
-                style={{
-                  width: 40,
-                  height: 40,
-                  background: THEME.button || '#2563eb',
-                  borderRadius: 10,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <UserIcon size={20} color="#ffffff" />
-              </div>
-              <div style={{ flex: 1 }}>
-                <div
-                  style={{
-                    fontSize: 15,
-                    fontWeight: 600,
-                    color: textColor,
-                  }}
-                >
-                  {platformUser.fullName || userData?.first_name || 'User'}
-                </div>
-                <div
-                  style={{
-                    fontSize: 12,
-                    color: mutedColor,
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 6,
-                  }}
-                >
-                  <span
-                    style={{
-                      background: isDark ? '#1e293b' : '#f1f5f9',
-                      color: textColor,
-                      padding: '2px 8px',
-                      borderRadius: 4,
-                      fontSize: 11,
-                      fontWeight: 500,
+                <CardTitle>Welcome to Procurement</CardTitle>
+                <CardDescription>
+                  Connect your Telegram account to manage your company workspace on the go.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {hasInitData && tgUser ? (
+                  <form
+                    className="space-y-3"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (linkCode.trim()) authenticateWithTelegram(linkCode.trim())
                     }}
                   >
-                    {platformUser.role || 'Member'}
-                  </span>
-                  {platformUser.telegramLinked && (
-                    <span
-                      style={{
-                        color: '#10b981',
-                        fontSize: 11,
-                      }}
+                    <div className="space-y-1.5">
+                      <Label htmlFor="linkCode">One-time Telegram linking code</Label>
+                      <Input
+                        id="linkCode"
+                        value={linkCode}
+                        onChange={(e) => setLinkCode(e.target.value)}
+                        placeholder="Paste code from platform Settings"
+                        className="font-mono"
+                      />
+                    </div>
+                    {authError && (
+                      <p className="text-sm text-destructive">{authError}</p>
+                    )}
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={submitting || !linkCode.trim()}
                     >
-                      ✓ Telegram Linked
-                    </span>
-                  )}
-                </div>
-              </div>
-              <button
-                onClick={handleLogout}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: mutedColor,
-                  cursor: 'pointer',
-                  padding: 6,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <LogOut size={18} />
-              </button>
-            </div>
+                      {submitting ? 'Linking...' : 'Link & Sign In'}
+                    </Button>
+                    <p className="text-xs text-muted-foreground text-center">
+                      Telegram ID: {tgUser.id}
+                    </p>
+                  </form>
+                ) : (
+                  <div className="space-y-3">
+                    <Button className="w-full gap-2" onClick={() => openExternal('/auth/login')}>
+                      <LogIn className="h-4 w-4" />
+                      Sign In
+                    </Button>
+                    <Separator />
+                    <Button
+                      variant="outline"
+                      className="w-full gap-2"
+                      onClick={() => openExternal('/auth/register')}
+                    >
+                      <UserIcon className="h-4 w-4" />
+                      Register Company
+                    </Button>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-            {/* Stats */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: '1fr 1fr',
-                gap: 12,
-              }}
-            >
-              <StatCard
-                title="Active Users"
-                value={platformUser.activeUsers || 0}
-                icon={<Users size={18} color={THEME.button || '#2563eb'} />}
-              />
-              <StatCard
-                title="Telegram"
-                value={platformUser.telegramLinked ? 'Linked' : 'Not Linked'}
-                icon={
-                  <Phone
-                    size={18}
-                    color={platformUser.telegramLinked ? '#10b981' : '#94a3b8'}
-                  />
-                }
-              />
-            </div>
-
-            {/* Menu */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <MenuItem
-                icon={<LayoutDashboard size={18} color={THEME.button || '#2563eb'} />}
-                title="Dashboard"
-                onClick={() => router.push('/dashboard')}
-              />
-              <MenuItem
-                icon={<Users size={18} color={THEME.button || '#2563eb'} />}
-                title="Team Members"
-                onClick={() => router.push('/users')}
-              />
-              <MenuItem
-                icon={<Building2 size={18} color={THEME.button || '#2563eb'} />}
-                title="Company Info"
-                onClick={() => router.push('/companies')}
-              />
-              {platformUser.companyId && (
-                <MenuItem
-                  icon={<ShieldCheck size={18} color={THEME.button || '#2563eb'} />}
-                  title="Supplier Profile"
-                  onClick={() => router.push('/supplier')}
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">What you can do</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm">
+                <FeatureRow
+                  icon={ShieldCheck}
+                  title="Company Verification"
+                  desc="View verification status and licence details"
                 />
-              )}
-              <MenuItem
-                icon={<Bell size={18} color={THEME.button || '#2563eb'} />}
-                title="Notifications"
-                onClick={() => router.push('/notifications')}
-              />
-              <MenuItem
-                icon={<Phone size={18} color={THEME.button || '#2563eb'} />}
-                title="Link Telegram"
-                onClick={handleLinkTelegram}
-              />
+                <FeatureRow
+                  icon={Users}
+                  title="User Management"
+                  desc="Invite and manage team members and roles"
+                />
+                <FeatureRow
+                  icon={Bell}
+                  title="Instant Alerts"
+                  desc="Receive notifications directly in Telegram"
+                />
+              </CardContent>
+            </Card>
+          </>
+        ) : (
+          <>
+            <Card>
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className="h-10 w-10 rounded-lg bg-primary text-primary-foreground flex items-center justify-center shrink-0">
+                  <UserIcon className="h-5 w-5" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-semibold truncate">{platformUser.fullName}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {company?.name || 'Workspace'} • {platformUser.role}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Sign out"
+                  onClick={handleLogout}
+                  disabled={submitting}
+                >
+                  <LogOut className="h-4 w-4" />
+                </Button>
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-2 gap-3">
+              <Card>
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground">Active Users</p>
+                  <p className="text-2xl font-bold mt-1">{activeUsers}</p>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground">Telegram</p>
+                  <p className="text-sm font-semibold text-green-600 mt-2">
+                    {platformUser.telegramLinked ? 'Linked' : 'Not linked'}
+                  </p>
+                </CardContent>
+              </Card>
             </div>
-          </div>
+
+            <Card>
+              <CardContent className="p-2 space-y-1">
+                <MenuButton icon={LayoutDashboard} title="Dashboard" onClick={() => router.push('/dashboard')} />
+                <MenuButton icon={Users} title="Team Members" onClick={() => router.push('/users')} />
+                <MenuButton icon={Building2} title="Company Info" onClick={() => router.push('/companies')} />
+                <MenuButton icon={ShieldCheck} title="Supplier Profile" onClick={() => router.push('/supplier')} />
+                <MenuButton icon={Bell} title="Activity Log" onClick={() => router.push('/notifications')} />
+                <MenuButton icon={Send} title="Telegram Settings" onClick={() => router.push('/telegram-link')} />
+              </CardContent>
+            </Card>
+          </>
         )}
-      </div>
+      </main>
 
-      {/* Bottom hint */}
-      <div
-        style={{
-          padding: '12px 16px',
-          borderTop: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-          backgroundColor: bgColor,
-          fontSize: 11,
-          color: mutedColor,
-          textAlign: 'center',
-        }}
-      >
+      <footer className="border-t py-3 text-center text-xs text-muted-foreground">
         Procurement Platform • Telegram Mini App
-      </div>
+      </footer>
     </div>
   )
 }
 
-function InfoCard({
-  title,
-  value,
-  icon,
-}: {
-  title: string
-  value: string | number
-  icon: React.ReactNode
-}) {
-  const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
-  const textColor = isDark ? '#f8fafc' : '#111827'
-  const mutedColor = isDark ? '#94a3b8' : '#6b7280'
-  const cardBg = isDark ? '#1e293b' : '#f8fafc'
-
-  return (
-    <div
-      style={{
-        backgroundColor: cardBg,
-        border: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-        borderRadius: 10,
-        padding: 12,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 8,
-      }}
-    >
-      <div
-        style={{
-          width: 32,
-          height: 32,
-          background: isDark ? '#334155' : '#e5e7eb',
-          borderRadius: 8,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {icon}
-      </div>
-      <div
-        style={{
-          fontSize: 16,
-          fontWeight: 700,
-          color: textColor,
-        }}
-      >
-        {value}
-      </div>
-      <div
-        style={{
-          fontSize: 11,
-          color: mutedColor,
-          fontWeight: 500,
-        }}
-      >
-        {title}
-      </div>
-    </div>
-  )
-}
-
-function FeatureItem({
-  icon,
+function FeatureRow({
+  icon: Icon,
   title,
   desc,
 }: {
-  icon: React.ReactNode
+  icon: React.ElementType
   title: string
   desc: string
 }) {
-  const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
-  const textColor = isDark ? '#f8fafc' : '#111827'
-  const mutedColor = isDark ? '#94a3b8' : '#6b7280'
-
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        padding: 10,
-        borderRadius: 8,
-        cursor: 'pointer',
-      }}
-    >
-      {icon}
-      <div style={{ flex: 1 }}>
-        <div
-          style={{
-            fontSize: 13,
-            fontWeight: 600,
-            color: textColor,
-          }}
-        >
-          {title}
-        </div>
-        <div
-          style={{
-            fontSize: 11,
-            color: mutedColor,
-            marginTop: 2,
-          }}
-        >
-          {desc}
-        </div>
-      </div>
-      <ArrowRight size={14} color={mutedColor} />
-    </div>
-  )
-}
-
-function StatCard({
-  title,
-  value,
-  icon,
-}: {
-  title: string
-  value: string | number
-  icon: React.ReactNode
-}) {
-  const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
-  const textColor = isDark ? '#f8fafc' : '#111827'
-  const mutedColor = isDark ? '#94a3b8' : '#6b7280'
-  const cardBg = isDark ? '#1e293b' : '#f8fafc'
-
-  return (
-    <div
-      style={{
-        backgroundColor: cardBg,
-        border: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-        borderRadius: 10,
-        padding: 12,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-      }}
-    >
-      <div
-        style={{
-          width: 36,
-          height: 36,
-          background: isDark ? '#334155' : '#e5e7eb',
-          borderRadius: 9,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {icon}
-      </div>
+    <div className="flex items-start gap-3">
+      <Icon className="h-4 w-4 text-primary shrink-0 mt-0.5" />
       <div>
-        <div
-          style={{
-            fontSize: 16,
-            fontWeight: 700,
-            color: textColor,
-          }}
-        >
-          {value}
-        </div>
-        <div
-          style={{
-            fontSize: 11,
-            color: mutedColor,
-            fontWeight: 500,
-          }}
-        >
-          {title}
-        </div>
+        <p className="font-medium">{title}</p>
+        <p className="text-xs text-muted-foreground">{desc}</p>
       </div>
     </div>
   )
 }
 
-function MenuItem({
-  icon,
+function MenuButton({
+  icon: Icon,
   title,
   onClick,
 }: {
-  icon: React.ReactNode
+  icon: React.ElementType
   title: string
   onClick: () => void
 }) {
-  const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
-  const textColor = isDark ? '#f8fafc' : '#111827'
-  const mutedColor = isDark ? '#94a3b8' : '#6b7280'
-  const cardBg = isDark ? '#1e293b' : '#f8fafc'
-
   return (
     <button
+      type="button"
       onClick={onClick}
-      style={{
-        width: '100%',
-        padding: 12,
-        backgroundColor: cardBg,
-        border: `1px solid ${isDark ? '#334155' : '#e5e7eb'}`,
-        borderRadius: 10,
-        display: 'flex',
-        alignItems: 'center',
-        gap: 10,
-        cursor: 'pointer',
-        textAlign: 'left',
-      }}
+      className="w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-accent transition-colors text-left"
     >
-      <div
-        style={{
-          width: 32,
-          height: 32,
-          background: isDark ? '#334155' : '#e5e7eb',
-          borderRadius: 8,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-      >
-        {icon}
-      </div>
-      <div
-        style={{
-          fontSize: 14,
-          fontWeight: 500,
-          color: textColor,
-        }}
-      >
-        {title}
-      </div>
-      <ArrowRight size={14} color={mutedColor} />
+      <Icon className="h-4 w-4 text-primary shrink-0" />
+      <span className="flex-1">{title}</span>
+      <ArrowRight className="h-4 w-4 text-muted-foreground" />
     </button>
   )
 }

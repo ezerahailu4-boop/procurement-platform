@@ -1,18 +1,9 @@
-import { Navbar } from '@/components/layout/navbar'
-import { Toaster } from '@/components/ui/toaster'
+import { AppShell } from '@/components/layout/app-shell'
 
 export default function DashboardLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main className="container mx-auto px-4 py-6">
-        <Toaster />
-        {children}
-      </main>
-    </div>
-  )
+  return <AppShell>{children}</AppShell>
 }

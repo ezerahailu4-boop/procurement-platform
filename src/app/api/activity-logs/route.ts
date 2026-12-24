@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
+const DEFAULT_LIMIT = 50
+const MAX_LIMIT = 200
+
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
     const user = await getSessionUser()
@@ -10,7 +13,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
 
     const { searchParams } = new URL(req.url)
-    const limit = parseInt(searchParams.get('limit') || '50', 10)
+    const rawLimit = parseInt(searchParams.get('limit') || String(DEFAULT_LIMIT), 10)
+    const limit = Number.isFinite(rawLimit)
+      ? Math.min(Math.max(rawLimit, 1), MAX_LIMIT)
+      : DEFAULT_LIMIT
 
     const logs = await prisma.activityLog.findMany({
       where: {

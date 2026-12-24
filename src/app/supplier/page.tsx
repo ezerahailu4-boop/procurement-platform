@@ -43,12 +43,17 @@ export default function SupplierPage() {
   const fetchProfile = async () => {
     try {
       const res = await fetch('/api/supplier')
+      if (res.status === 403) {
+        setIsSupplier(false)
+        return
+      }
       if (res.ok) {
+        setIsSupplier(true)
         const data = await res.json()
         setProfile(data)
         if (data) {
           setFormData({
-            categoryIds: data.categories ? data.categories.split(',') : [],
+            categoryIds: data.categories ? data.categories.split(',').filter(Boolean) : [],
             proformaPrefix: data.proformaPrefix,
             deliveryOffered: data.deliveryOffered,
             freeDeliveryAbove: data.freeDeliveryAbove?.toString() || '',
@@ -159,6 +164,7 @@ export default function SupplierPage() {
               accept=".png,.jpg,.jpeg"
               maxSizeMB={2}
               imageOnly={true}
+              folder="logos"
               onUpload={(result) => setLogoUrl(result.url)}
             />
             {logoUrl && (

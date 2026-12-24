@@ -1,114 +1,110 @@
 "use client"
 
 import * as React from 'react'
-import * as ToastPrimitive from '@radix-ui/react-toast'
-
-import { ToastProvider, ToastViewport, Toast, ToastAction } from './toast'
+import {
+  ToastProvider,
+  ToastViewport,
+  Toast,
+  ToastTitle,
+  ToastDescription,
+} from './toast'
 
 const TOAST_LIMIT = 5
-const TOAST_REMOVE_DELAY = 5000
+const TOAST_DEFAULT_DURATION = 5000
 
-type ToastActionType = {
-  id?: string
+export type ToasterToast = {
+  id: string
   title?: React.ReactNode
   description?: React.ReactNode
   action?: React.ReactNode
   duration?: number
+  open?: boolean
 }
 
-type ToastState = ToastActionType & {
-  createdAt: number
-}
+type ToastInput = Omit<ToasterToast, 'id' | 'open'> & { id?: string }
 
-type ActionType =
-  | { type: 'ADD_TOAST'; toast: ToastActionType }
-  | { type: 'UPDATE_TOAST'; toast: Partial<ToastActionType> }
-  | { type: 'DISMISS_TOAST'; toastId?: string }
-  | { type: 'REMOVE_TOAST'; toastId?: string }
+let memoryState: ToasterToast[] = []
+const listeners = new Set<() => void>()
 
-type State = {
-  toasts: ToastState[]
-}
-
-const reducer = (state: State, action: ActionType): State => {
-  switch (action.type) {
-    case 'ADD_TOAST':
-      return {
-        ...state,
-        toasts: [
-          { ...action.toast, id: Math.random().toString(36).slice(2, 9), createdAt: Date.now() },
-          ...state.toasts,
-        ].slice(0, TOAST_LIMIT),
-      }
-    case 'UPDATE_TOAST':
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === action.toast.id ? { ...t, ...action.toast } : t
-        ),
-      }
-    case 'DISMISS_TOAST': {
-      const { toastId } = action
-      return {
-        ...state,
-        toasts: state.toasts.map((t) =>
-          t.id === toastId || toastId === undefined ? { ...t, open: false } : t
-        ),
-      }
-    }
-    case 'REMOVE_TOAST': {
-      const { toastId } = action
-      return {
-        ...state,
-        toasts: state.toasts.filter(
-          (t) => t.id !== toastId && toastId !== undefined
-        ),
-      }
-    }
-    default:
-      return state
+function emit() {
+  for (const listener of listeners) {
+    listener()
   }
 }
 
-export function useToast() {
-  const [state, dispatch] = React.useReducer(reducer, { toasts: [] })
+export function toast(props: ToastInput) {
+  const id = props.id || Math.random().toString(36).slice(2, 9)
+  const newToast: ToasterToast = {
+    ...props,
+    id,
+    open: true,
+    duration: props.duration ?? TOAST_DEFAULT_DURATION,
+  }
 
-  React.useEffect(() => {
-    const timers: Record<string, NodeJS.Timeout> = {}
-
-    const addRemoveTimer = (toast: ToastState) => {
-      if (toast.duration === Infinity) return
-      clearTimeout(timers[toast.id as string])
-      timers[toast.id as string] = setTimeout(() => {
-        dispatch({ type: 'REMOVE_TOAST', toastId: toast.id })
-      }, toast.duration ?? TOAST_REMOVE_DELAY)
-    }
-
-    state.toasts.forEach((toast) => addRemoveTimer(toast))
-
-    return () => {
-      Object.values(timers).forEach((timer) => clearTimeout(timer))
-    }
-  }, [state])
-
-  const toast = React.useCallback((props: ToastActionType) => {
-    dispatch({ type: 'ADD_TOAST', toast: props })
-  }, [])
-
-  const dismiss = React.useCallback((toastId?: string) => {
-    dispatch({ type: 'DISMISS_TOAST', toastId })
-  }, [])
+  memoryState = [newToast, ...memoryState.filter((t) => t.id !== id)].slice(0, TOAST_LIMIT)
+  emit()
 
   return {
-    ...state,
+    id,
+    dismiss: () => dismissToast(id),
+  }
+}
+
+export function dismissToast(toastId?: string) {
+  if (!toastId) {
+    memoryState = []
+  } else {
+    memoryState = memoryState.filter((t) => t.id !== toastId)
+  }
+  emit()
+}
+
+const EMPTY_TOASTS: ToasterToast[] = []
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+function getSnapshot(): ToasterToast[] {
+  return memoryState
+}
+
+function getServerSnapshot(): ToasterToast[] {
+  return EMPTY_TOASTS
+}
+
+export function useToast() {
+  const toasts = React.useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot)
+
+  return {
+    toasts,
     toast,
-    dismiss,
+    dismiss: dismissToast,
   }
 }
 
 export function Toaster() {
+  const { toasts, dismiss } = useToast()
+
   return (
     <ToastProvider>
+      {toasts.map(({ id, title, description, action, duration, open }) => (
+        <Toast
+          key={id}
+          open={open}
+          duration={duration}
+          onOpenChange={(isOpen) => {
+            if (!isOpen) dismiss(id)
+          }}
+        >
+          {title && <ToastTitle>{title}</ToastTitle>}
+          {description && <ToastDescription>{description}</ToastDescription>}
+          {action}
+        </Toast>
+      ))}
       <ToastViewport />
     </ToastProvider>
   )

@@ -1,33 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { companyVerifySchema } from '@/lib/validations'
+import { sendVerificationDecisionEmail } from '@/lib/email'
 
-// GET /api/companies - list companies (platform admin only)
+const companyPublicSelect = {
+  id: true,
+  name: true,
+  type: true,
+  tin: true,
+  tradeLicenceUrl: true,
+  tradeLicenceExpiry: true,
+  otherDocumentsUrl: true,
+  city: true,
+  address: true,
+  contactName: true,
+  phone: true,
+  email: true,
+  status: true,
+  verificationDecision: true,
+  verificationReason: true,
+  verifiedAt: true,
+  verifiedBy: true,
+  stampImageUrl: true,
+  signingRule: true,
+  createdAt: true,
+  updatedAt: true,
+  _count: { select: { users: true } },
+}
+
+const isSqlite = () => (process.env.DATABASE_URL || '').startsWith('file:')
+
+// GET /api/companies - platform admins see all; company users see only their own company
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
     const user = await getSessionUser()
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
-    if (user.role !== 'COMPANY_ADMIN') {
-      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-    }
 
     const { searchParams } = new URL(req.url)
-    const search = searchParams.get('search') || ''
+    const search = searchParams.get('search')?.trim() || ''
     const type = searchParams.get('type') || ''
     const status = searchParams.get('status') || ''
 
-    const where: any = {}
+    const where: Record<string, unknown> = {}
+
+    if (!isPlatformAdmin(user)) {
+      where.id = user.companyId
+    }
 
     if (search) {
+      const containsFilter = isSqlite()
+        ? { contains: search }
+        : { contains: search, mode: 'insensitive' as const }
       where.OR = [
-        { name: { contains: search, mode: 'insensitive' } },
+        { name: containsFilter },
         { tin: { contains: search } },
-        { email: { contains: search, mode: 'insensitive' } },
+        { email: containsFilter },
       ]
     }
     if (type) where.type = type
@@ -36,9 +68,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const companies = await prisma.company.findMany({
       where,
       orderBy: { createdAt: 'desc' },
-      include: {
-        _count: { select: { users: true } },
-      },
+      select: companyPublicSelect,
     })
 
     return NextResponse.json(companies)
@@ -51,10 +81,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-// POST /api/companies/verify - verify/reject a company (platform admin)
+// POST /api/companies - verify/reject a company (platform admin only)
 export async function POST(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (user, req) => {
-    if (user.role !== 'COMPANY_ADMIN') {
+    if (!isPlatformAdmin(user)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
@@ -78,10 +108,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           tradeLicenceExpiry: data.tradeLicenceExpiry ? new Date(data.tradeLicenceExpiry) : null,
           verifiedAt: new Date(),
           verifiedBy: user.id,
-          status:
-            data.decision === 'APPROVED' ? 'ACTIVE' : company.status === 'REJECTED' ? 'PENDING' : 'REJECTED',
+          status: data.decision === 'APPROVED' ? 'ACTIVE' : 'REJECTED',
         },
-        include: { users: true },
+        select: companyPublicSelect,
       })
 
       await logActivity({
@@ -95,6 +124,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
       })
+
+      try {
+        await sendVerificationDecisionEmail({
+          to: company.email,
+          companyName: company.name,
+          decision: data.decision,
+          reason: data.reason,
+        })
+      } catch (emailErr) {
+        console.error('Verification email failed:', emailErr)
+      }
 
       return NextResponse.json({
         message: `Company ${data.decision.toLowerCase()} successfully`,
@@ -113,23 +153,23 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }
 
-// PATCH /api/companies/:id/suspend - suspend a company
+// PATCH /api/companies - suspend or restore a company (platform admin only)
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (user, req) => {
-    if (user.role !== 'COMPANY_ADMIN') {
+    if (!isPlatformAdmin(user)) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     try {
       const { searchParams } = new URL(req.url)
       const id = searchParams.get('id')
-      const action = searchParams.get('action') // suspend | restore
+      const action = searchParams.get('action')
 
-      if (!id || !action) {
-        return NextResponse.json({ error: 'Missing id or action' }, { status: 400 })
+      if (!id || (action !== 'suspend' && action !== 'restore')) {
+        return NextResponse.json({ error: 'Missing or invalid id/action' }, { status: 400 })
       }
 
       const company = await prisma.company.findUnique({ where: { id } })
@@ -137,7 +177,13 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Company not found' }, { status: 404 })
       }
 
-      const reason = (await req.json())?.reason || ''
+      let reason = ''
+      try {
+        const body = await req.json()
+        reason = typeof body?.reason === 'string' ? body.reason : ''
+      } catch {
+        reason = ''
+      }
 
       const updated = await prisma.company.update({
         where: { id },
@@ -145,6 +191,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
           status: action === 'suspend' ? 'SUSPENDED' : 'ACTIVE',
           verificationReason: reason || undefined,
         },
+        select: companyPublicSelect,
       })
 
       await logActivity({
@@ -170,5 +217,5 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
         { status: 500 }
       )
     }
-  }, undefined)
+  })
 }

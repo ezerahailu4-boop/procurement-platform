@@ -10,6 +10,15 @@ const transporter = nodemailer.createTransport({
   },
 })
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+}
+
 export type EmailType = 'invite' | 'password-reset' | 'verification-decision'
 
 export async function sendEmail({
@@ -43,15 +52,19 @@ export async function sendInviteEmail({
   companyName: string
   inviteUrl: string
 }): Promise<void> {
+  const safeName = escapeHtml(fullName)
+  const safeCompany = escapeHtml(companyName)
+  const safeUrl = escapeHtml(inviteUrl)
+
   await sendEmail({
     to,
     subject: `You've been invited to join ${companyName}`,
     html: `
-      <h2>Welcome to ${companyName}</h2>
-      <p>Hi ${fullName},</p>
-      <p>You've been invited to join <strong>${companyName}</strong> on the Procurement Platform.</p>
+      <h2>Welcome to ${safeCompany}</h2>
+      <p>Hi ${safeName},</p>
+      <p>You've been invited to join <strong>${safeCompany}</strong> on the Procurement Platform.</p>
       <p>
-        <a href="${inviteUrl}" style="background:#0f172a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">
+        <a href="${safeUrl}" style="background:#0f172a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">
           Accept Invite
         </a>
       </p>
@@ -71,15 +84,18 @@ export async function sendPasswordResetEmail({
   fullName: string
   resetUrl: string
 }): Promise<void> {
+  const safeName = escapeHtml(fullName)
+  const safeUrl = escapeHtml(resetUrl)
+
   await sendEmail({
     to,
     subject: 'Reset your password',
     html: `
       <h2>Password Reset</h2>
-      <p>Hi ${fullName},</p>
+      <p>Hi ${safeName},</p>
       <p>You requested a password reset. Click the button below to set a new password:</p>
       <p>
-        <a href="${resetUrl}" style="background:#0f172a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">
+        <a href="${safeUrl}" style="background:#0f172a;color:#fff;padding:12px 24px;text-decoration:none;border-radius:6px;display:inline-block;">
           Reset Password
         </a>
       </p>
@@ -101,14 +117,17 @@ export async function sendVerificationDecisionEmail({
   reason?: string
 }): Promise<void> {
   const approved = decision === 'APPROVED'
+  const safeCompany = escapeHtml(companyName)
+  const safeReason = reason ? escapeHtml(reason) : ''
+
   await sendEmail({
     to,
     subject: `Company verification ${approved ? 'approved' : 'rejected'}`,
     html: `
-      <h2>Verification Decision: ${companyName}</h2>
-      <p>Your company <strong>${companyName}</strong> has been ${approved ? 'approved' : 'rejected'}.</p>
-      ${reason ? `<p><strong>Reason:</strong> ${reason}</p>` : ''}
-      <p>You can now log in to the platform.</p>
+      <h2>Verification Decision: ${safeCompany}</h2>
+      <p>Your company <strong>${safeCompany}</strong> has been ${approved ? 'approved' : 'rejected'}.</p>
+      ${safeReason ? `<p><strong>Reason:</strong> ${safeReason}</p>` : ''}
+      ${approved ? '<p>You can now log in to the platform.</p>' : ''}
     `,
     text: `Your company ${companyName} has been ${approved ? 'approved' : 'rejected'}.${reason ? ` Reason: ${reason}` : ''}`,
   })
@@ -125,15 +144,19 @@ export async function sendTelegramCodeEmail({
   companyName: string
   telegramCode: string
 }): Promise<void> {
+  const safeName = escapeHtml(fullName)
+  const safeCompany = escapeHtml(companyName)
+  const safeCode = escapeHtml(telegramCode)
+
   await sendEmail({
     to,
     subject: `Your Telegram linking code for ${companyName}`,
     html: `
       <h2>Telegram Linking Code</h2>
-      <p>Hi ${fullName},</p>
-      <p>Here is your personal Telegram code for <strong>${companyName}</strong>:</p>
+      <p>Hi ${safeName},</p>
+      <p>Here is your personal Telegram code for <strong>${safeCompany}</strong>:</p>
       <p style="font-size:20px;font-family:monospace;background:#f1f5f9;padding:12px;border-radius:6px;text-align:center;">
-        <strong>${telegramCode}</strong>
+        <strong>${safeCode}</strong>
       </p>
       <p>Send this code to the platform's Telegram bot to link your account.</p>
       <p>The code works once and does not expire until used.</p>

@@ -3,7 +3,13 @@ import bcrypt from 'bcryptjs'
 import { cookies } from 'next/headers'
 import { prisma } from './prisma'
 
-const JWT_SECRET = process.env.JWT_SECRET!
+const getJwtSecret = (): string => {
+  const secret = process.env.JWT_SECRET
+  if (!secret) {
+    throw new Error('JWT_SECRET is not set in environment variables')
+  }
+  return secret
+}
 const JWT_EXPIRES_IN = (process.env.JWT_EXPIRES_IN || '30m') as string
 const COOKIE_NAME = process.env.COOKIE_NAME || 'pp_session'
 const COOKIE_SECURE = process.env.COOKIE_SECURE === 'true'
@@ -45,13 +51,13 @@ export async function verifyPin(pin: string, hash: string): Promise<boolean> {
 
 /** Generate a JWT access token */
 export function signToken(payload: { userId: string; companyId: string }): string {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN as any })
+  return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN as any })
 }
 
 /** Verify and decode a JWT */
 export function verifyToken(token: string): { userId: string; companyId: string } | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as { userId: string; companyId: string }
+    return jwt.verify(token, getJwtSecret()) as { userId: string; companyId: string }
   } catch {
     return null
   }
@@ -116,15 +122,24 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   }
 }
 
+/** Check if a user is a platform administrator */
+export function isPlatformAdmin(user: SessionUser): boolean {
+  return user.role === 'PLATFORM_ADMIN'
+}
+
 /** Check if a user has a specific permission */
 export function hasPermission(user: SessionUser, permission: string): boolean {
-  if (user.role === 'COMPANY_ADMIN') return true
+  if (user.role === 'PLATFORM_ADMIN') return true
+  if (user.role === 'COMPANY_ADMIN' && permission !== 'PLATFORM_ADMIN') return true
   return user.permissions.includes(permission)
 }
 
 /** Check if user has any of the given permissions */
 export function hasAnyPermission(user: SessionUser, permissions: string[]): boolean {
-  if (user.role === 'COMPANY_ADMIN') return true
+  if (user.role === 'PLATFORM_ADMIN') return true
+  if (user.role === 'COMPANY_ADMIN') {
+    return permissions.some((p) => p !== 'PLATFORM_ADMIN')
+  }
   return permissions.some((p) => user.permissions.includes(p))
 }
 
@@ -189,6 +204,7 @@ export const PURCHASER_DEFAULT_PERMISSIONS = [
 
 /** All available permissions */
 export const ALL_PERMISSIONS = [
+  'PLATFORM_ADMIN',
   'COMPANY_ADMIN',
   'PURCHASER',
   'SIGNER',

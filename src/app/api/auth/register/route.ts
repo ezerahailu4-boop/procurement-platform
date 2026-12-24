@@ -1,14 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import {
-  hashPassword,
-  signToken,
-  setSessionCookie,
-  recordFailedLogin,
-  resetFailedLogin,
-  isLocked,
-} from '@/lib/auth'
+import { hashPassword } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { companyRegisterSchema } from '@/lib/validations'
 
@@ -17,7 +10,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const body = await req.json()
     const data = companyRegisterSchema.parse(body)
 
-    // Check if company already exists
     const existingCompany = await prisma.company.findFirst({
       where: {
         OR: [{ email: data.email }, { tin: data.tin }, { name: data.name }],
@@ -37,36 +29,41 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const passwordHash = await hashPassword(data.password)
 
-    const company = await prisma.company.create({
-      data: {
-        name: data.name,
-        type: data.type,
-        tin: data.tin,
-        city: data.city,
-        address: data.address,
-        contactName: data.contactName,
-        phone: data.phone,
-        email: data.email,
-        passwordHash,
-        status: 'PENDING',
-        signingRule: 1,
-      },
+    const { company, adminUser } = await prisma.$transaction(async (tx) => {
+      const createdCompany = await tx.company.create({
+        data: {
+          name: data.name,
+          type: data.type,
+          tin: data.tin,
+          tradeLicenceUrl: data.tradeLicenceUrl ?? null,
+          city: data.city,
+          address: data.address,
+          contactName: data.contactName,
+          phone: data.phone,
+          email: data.email,
+          passwordHash,
+          status: 'PENDING',
+          signingRule: 1,
+        },
+      })
+
+      // Store passwordHash on the admin user so they can sign in once the company is approved
+      const createdAdmin = await tx.user.create({
+        data: {
+          companyId: createdCompany.id,
+          fullName: data.contactName,
+          email: data.email,
+          phone: data.phone,
+          passwordHash,
+          role: 'COMPANY_ADMIN',
+          permissions: 'COMPANY_ADMIN',
+          status: 'ACTIVE',
+        },
+      })
+
+      return { company: createdCompany, adminUser: createdAdmin }
     })
 
-    // Create the representative as company_admin
-    const adminUser = await prisma.user.create({
-      data: {
-        companyId: company.id,
-        fullName: data.contactName,
-        email: data.email,
-        phone: data.phone,
-        role: 'COMPANY_ADMIN',
-        permissions: 'COMPANY_ADMIN',
-        status: 'ACTIVE',
-      },
-    })
-
-    // Log activity
     await logActivity({
       companyId: company.id,
       userId: adminUser.id,

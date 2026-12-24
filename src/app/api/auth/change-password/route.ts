@@ -45,7 +45,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       where: { id: user.id },
       data: {
         passwordHash,
-        status: 'ACTIVE',
       },
     })
 

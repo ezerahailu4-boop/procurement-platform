@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect } from 'react'
-import { DataTable } from '@/components/ui/data-table'
+import { useState, useEffect, useCallback } from 'react'
+import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useSession } from '@/hooks/use-session'
@@ -13,13 +13,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { FileUpload } from '@/components/upload/file-upload'
-import { Plus, Search, RefreshCw, MoreHorizontal, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 
 interface Company {
   id: string
@@ -29,7 +27,7 @@ interface Company {
   tin: string
   status: string
   verificationDecision: string | null
-  usersCount: number
+  _count?: { users: number }
   createdAt: string
 }
 
@@ -37,7 +35,6 @@ export default function CompaniesPage() {
   const { user } = useSession()
   const { toast } = useToast()
   const [companies, setCompanies] = useState<Company[]>([])
-  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -46,15 +43,10 @@ export default function CompaniesPage() {
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null)
   const [verificationReason, setVerificationReason] = useState('')
   const [tradeLicenceExpiry, setTradeLicenceExpiry] = useState('')
-  const [tradeLicenceUrl, setTradeLicenceUrl] = useState('')
 
-  const isAdmin = user?.role === 'COMPANY_ADMIN'
+  const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN'
 
-  useEffect(() => {
-    fetchCompanies()
-  }, [])
-
-  const fetchCompanies = async () => {
+  const fetchCompanies = useCallback(async () => {
     try {
       const params = new URLSearchParams()
       if (search) params.set('search', search)
@@ -63,32 +55,47 @@ export default function CompaniesPage() {
 
       const res = await fetch(`/api/companies?${params}`)
       if (res.ok) {
-        const data = await res.json()
-        setCompanies(data)
+        setCompanies(await res.json())
+      } else {
+        toast({ title: 'Error', description: 'Failed to load companies' })
       }
     } catch {
       toast({ title: 'Error', description: 'Failed to load companies' })
-    } finally {
-      setLoading(false)
     }
+  }, [search, typeFilter, statusFilter, toast])
+
+  useEffect(() => {
+    fetchCompanies()
+  }, [fetchCompanies])
+
+  const closeDialog = () => {
+    setOpenDialog(false)
+    setSelectedCompany(null)
+    setVerificationReason('')
+    setTradeLicenceExpiry('')
   }
 
   const handleVerify = async (company: Company, decision: 'APPROVED' | 'REJECTED') => {
     try {
+      const expiryIso =
+        decision === 'APPROVED' && tradeLicenceExpiry
+          ? new Date(tradeLicenceExpiry).toISOString()
+          : undefined
+
       const res = await fetch('/api/companies', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           companyId: company.id,
           decision,
-          tradeLicenceExpiry,
-          reason: verificationReason,
+          tradeLicenceExpiry: expiryIso,
+          reason: verificationReason || undefined,
         }),
       })
 
       if (res.ok) {
         toast({ title: 'Success', description: `Company ${decision.toLowerCase()}` })
-        setOpenDialog(false)
+        closeDialog()
         fetchCompanies()
       } else {
         const err = await res.json()
@@ -113,7 +120,7 @@ export default function CompaniesPage() {
 
       if (res.ok) {
         toast({ title: 'Success', description: `Company ${action}ed` })
-        setOpenDialog(false)
+        closeDialog()
         fetchCompanies()
       } else {
         const err = await res.json()
@@ -129,8 +136,8 @@ export default function CompaniesPage() {
       c.name.toLowerCase().includes(search.toLowerCase()) ||
       c.email.toLowerCase().includes(search.toLowerCase()) ||
       c.tin.includes(search)
-    const matchesType = !typeFilter || c.type === typeFilter
-    const matchesStatus = !statusFilter || c.status === statusFilter
+    const matchesType = !typeFilter || typeFilter === 'ALL' || c.type === typeFilter
+    const matchesStatus = !statusFilter || statusFilter === 'ALL' || c.status === statusFilter
     return matchesSearch && matchesType && matchesStatus
   })
 
@@ -150,19 +157,23 @@ export default function CompaniesPage() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Companies</h1>
           <p className="text-muted-foreground">
-            Manage company registrations and verification
+            {isPlatformAdmin
+              ? 'Manage company registrations and verification'
+              : 'View your company registration details'}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button onClick={() => fetchCompanies()}>
+          <Button variant="outline" onClick={fetchCompanies}>
             <RefreshCw className="h-4 w-4 mr-2" />
             Refresh
           </Button>
-          {isAdmin && (
-            <Button onClick={() => setOpenDialog(true)}>
-              <Plus className="h-4 w-4 mr-2" />
-              Register
-            </Button>
+          {isPlatformAdmin && (
+            <Link href="/auth/register" className="no-underline hover:no-underline">
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Register
+              </Button>
+            </Link>
           )}
         </div>
       </div>
@@ -172,7 +183,7 @@ export default function CompaniesPage() {
           <CardTitle>Company Directory</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="search">Search</Label>
               <Input
@@ -184,14 +195,12 @@ export default function CompaniesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="typeFilter">Type</Label>
-              <Select
-                value={typeFilter}
-                onValueChange={(val) => setTypeFilter(val || '')}
-              >
+              <Select value={typeFilter} onValueChange={(val) => setTypeFilter(val === 'ALL' ? '' : val)}>
                 <SelectTrigger>
                   <SelectValue placeholder="All types" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="ALL">All types</SelectItem>
                   <SelectItem value="BUYER">Buyer</SelectItem>
                   <SelectItem value="SUPPLIER">Supplier</SelectItem>
                 </SelectContent>
@@ -199,11 +208,12 @@ export default function CompaniesPage() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="statusFilter">Status</Label>
-              <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val || '')}>
+              <Select value={statusFilter} onValueChange={(val) => setStatusFilter(val === 'ALL' ? '' : val)}>
                 <SelectTrigger>
                   <SelectValue placeholder="All statuses" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value="ALL">All statuses</SelectItem>
                   <SelectItem value="PENDING">Pending</SelectItem>
                   <SelectItem value="ACTIVE">Active</SelectItem>
                   <SelectItem value="REJECTED">Rejected</SelectItem>
@@ -223,7 +233,7 @@ export default function CompaniesPage() {
                   <th className="text-left p-3 font-medium">TIN</th>
                   <th className="text-left p-3 font-medium">Status</th>
                   <th className="text-left p-3 font-medium">Users</th>
-                  <th className="text-right p-3 font-medium">Actions</th>
+                  {isPlatformAdmin && <th className="text-right p-3 font-medium">Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -249,58 +259,57 @@ export default function CompaniesPage() {
                         {company.status}
                       </span>
                     </td>
-                    <td className="p-3">{company.usersCount}</td>
-                    <td className="p-3 text-right">
-                      <div className="flex items-center justify-end gap-2">
-                        {isAdmin && company.status === 'PENDING' && (
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedCompany(company)
-                              setDialogAction('verify')
-                              setOpenDialog(true)
-                            }}
-                          >
-                            Verify
-                          </Button>
-                        )}
-                        {isAdmin && company.status === 'ACTIVE' && (
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => {
-                              setSelectedCompany(company)
-                              setDialogAction('suspend')
-                              setOpenDialog(true)
-                            }}
-                          >
-                            Suspend
-                          </Button>
-                        )}
-                        {isAdmin && company.status === 'SUSPENDED' && (
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            onClick={() => {
-                              setSelectedCompany(company)
-                              setDialogAction('restore')
-                              setOpenDialog(true)
-                            }}
-                          >
-                            Restore
-                          </Button>
-                        )}
-                        <Button size="sm" variant="outline" onClick={() => {}}>
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
+                    <td className="p-3">{company._count?.users ?? 0}</td>
+                    {isPlatformAdmin && (
+                      <td className="p-3 text-right">
+                        <div className="flex items-center justify-end gap-2">
+                          {company.status === 'PENDING' && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setSelectedCompany(company)
+                                setDialogAction('verify')
+                                setOpenDialog(true)
+                              }}
+                            >
+                              Verify
+                            </Button>
+                          )}
+                          {company.status === 'ACTIVE' && (
+                            <Button
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => {
+                                setSelectedCompany(company)
+                                setDialogAction('suspend')
+                                setOpenDialog(true)
+                              }}
+                            >
+                              Suspend
+                            </Button>
+                          )}
+                          {company.status === 'SUSPENDED' && (
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              onClick={() => {
+                                setSelectedCompany(company)
+                                setDialogAction('restore')
+                                setOpenDialog(true)
+                              }}
+                            >
+                              Restore
+                            </Button>
+                          )}
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-6 text-center text-muted-foreground">
+                    <td colSpan={isPlatformAdmin ? 7 : 6} className="p-6 text-center text-muted-foreground">
                       No companies found
                     </td>
                   </tr>
@@ -311,19 +320,16 @@ export default function CompaniesPage() {
         </CardContent>
       </Card>
 
-      {isAdmin && (
-        <Dialog open={openDialog} onOpenChange={setOpenDialog}>
-          <DialogTrigger asChild>
-            <Button variant="secondary">Open Dialog</Button>
-          </DialogTrigger>
+      {isPlatformAdmin && (
+        <Dialog open={openDialog} onOpenChange={(open) => (open ? setOpenDialog(true) : closeDialog())}>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
                 {dialogAction === 'verify'
-                  ? `Verify ${selectedCompany?.name}`
+                  ? `Verify ${selectedCompany?.name ?? ''}`
                   : dialogAction === 'suspend'
-                    ? `Suspend ${selectedCompany?.name}`
-                    : `Restore ${selectedCompany?.name}`}
+                    ? `Suspend ${selectedCompany?.name ?? ''}`
+                    : `Restore ${selectedCompany?.name ?? ''}`}
               </DialogTitle>
               <DialogDescription>
                 {dialogAction === 'verify'
@@ -337,7 +343,7 @@ export default function CompaniesPage() {
             <div className="space-y-4">
               {dialogAction === 'verify' && (
                 <div className="space-y-2">
-                  <Label>Trade licence expiry date</Label>
+                  <Label>Trade licence expiry date (required to approve)</Label>
                   <Input
                     type="datetime-local"
                     value={tradeLicenceExpiry}
@@ -346,7 +352,7 @@ export default function CompaniesPage() {
                 </div>
               )}
               <div className="space-y-2">
-                <Label>Reason*</Label>
+                <Label>Reason (min 10 chars when rejecting)</Label>
                 <Input
                   value={verificationReason}
                   onChange={(e) => setVerificationReason(e.target.value)}
@@ -356,21 +362,21 @@ export default function CompaniesPage() {
             </div>
 
             <DialogFooter>
-              <Button onClick={() => setOpenDialog(false)} variant="outline">
+              <Button onClick={closeDialog} variant="outline">
                 Cancel
               </Button>
-              {dialogAction === 'verify' ? (
+              {dialogAction === 'verify' && selectedCompany ? (
                 <>
                   <Button
-                    onClick={() => handleVerify(selectedCompany!, 'REJECTED')}
+                    onClick={() => handleVerify(selectedCompany, 'REJECTED')}
                     variant="destructive"
-                    disabled={!verificationReason}
+                    disabled={verificationReason.trim().length < 10}
                   >
                     Reject
                   </Button>
                   <Button
-                    onClick={() => handleVerify(selectedCompany!, 'APPROVED')}
-                    disabled={!verificationReason || !tradeLicenceExpiry}
+                    onClick={() => handleVerify(selectedCompany, 'APPROVED')}
+                    disabled={!tradeLicenceExpiry}
                   >
                     Approve
                   </Button>
@@ -382,7 +388,7 @@ export default function CompaniesPage() {
                       ? handleStatusChange('suspend')
                       : handleStatusChange('restore')
                   }
-                  disabled={!verificationReason}
+                  disabled={!verificationReason.trim()}
                 >
                   {dialogAction === 'suspend' ? 'Suspend' : 'Restore'}
                 </Button>

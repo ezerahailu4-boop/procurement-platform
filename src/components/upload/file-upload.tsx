@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, useCallback } from 'react'
-import { Upload, AlertCircle, CheckCircle, Loader2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { useState, useId } from 'react'
+import { Upload, AlertCircle, CheckCircle } from 'lucide-react'
+
+type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures'
 
 interface FileUploadProps {
   accept?: string
@@ -10,6 +11,7 @@ interface FileUploadProps {
   onUpload?: (result: { url: string; filename: string; originalName: string; size: number; type: string }) => void
   multiple?: boolean
   imageOnly?: boolean
+  folder?: UploadFolder
 }
 
 interface UploadFile {
@@ -26,7 +28,9 @@ export function FileUpload({
   onUpload,
   multiple = false,
   imageOnly = false,
+  folder,
 }: FileUploadProps) {
+  const inputId = useId()
   const [files, setFiles] = useState<UploadFile[]>([])
   const [isDragging, setIsDragging] = useState(false)
 
@@ -105,7 +109,7 @@ export function FileUpload({
       const formData = new FormData()
       formData.append('file', uploadFile.file)
       formData.append('type', imageOnly ? 'image' : 'document')
-      formData.append('folder', imageOnly ? 'images' : 'documents')
+      formData.append('folder', folder ?? (imageOnly ? 'images' : 'documents'))
 
       const res = await fetch('/api/upload', {
         method: 'POST',
@@ -172,13 +176,13 @@ export function FileUpload({
       >
         <input
           type="file"
-          id="file-input"
+          id={inputId}
           multiple={multiple}
           accept={accept || allowedTypes.join(',')}
           onChange={handleFileSelect}
           className="sr-only"
         />
-        <label htmlFor="file-input" className="flex flex-col items-center gap-3 cursor-pointer">
+        <label htmlFor={inputId} className="flex flex-col items-center gap-3 cursor-pointer">
           <Upload className={`h-8 w-8 ${
             isDragging ? 'text-primary' : 'text-muted-foreground'
           }`} />

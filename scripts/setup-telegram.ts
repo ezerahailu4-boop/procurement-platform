@@ -1,6 +1,7 @@
-import { bot } from '@/lib/telegram'
+import { getBot } from '@/lib/telegram'
 
 async function main() {
+  const bot = getBot()
   const token = process.env.TELEGRAM_BOT_TOKEN
   const webhookUrl = process.env.TELEGRAM_WEBHOOK_URL
   const secret = process.env.TELEGRAM_BOT_SECRET

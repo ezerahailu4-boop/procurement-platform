@@ -36,12 +36,16 @@ export default function TelegramLinkPage() {
   }
 
   const handleRegenerate = async () => {
+    if (!user?.id) {
+      toast({ title: 'Error', description: 'Please wait for your session to load.' })
+      return
+    }
     setLoading(true)
     try {
       const res = await fetch('/api/telegram', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: user?.id }),
+        body: JSON.stringify({ userId: user.id }),
       })
       if (res.ok) {
         const result = await res.json()

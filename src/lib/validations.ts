@@ -3,6 +3,11 @@ import { z } from 'zod'
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 // COMPANY REGISTRATION
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+export const isSafeUrl = (val: string) => {
+  if (!val) return true
+  return val.startsWith('/uploads/') || val.startsWith('https://') || val.startsWith('http://')
+}
+
 export const companyRegisterSchema = z.object({
   type: z.enum(['BUYER', 'SUPPLIER']),
   name: z.string().min(2, 'Company name must be at least 2 characters').max(150, 'Company name must be at most 150 characters'),
@@ -13,6 +18,7 @@ export const companyRegisterSchema = z.object({
   phone: z.string().min(1, 'Phone with country code is required'),
   email: z.string().email('Invalid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
+  tradeLicenceUrl: z.string().refine(isSafeUrl, 'Invalid trade licence URL').optional(),
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -21,7 +27,7 @@ export const companyRegisterSchema = z.object({
 export const companyVerifySchema = z.object({
   companyId: z.string().min(1, 'Company ID is required'),
   decision: z.enum(['APPROVED', 'REJECTED']),
-  tradeLicenceExpiry: z.string().datetime('Invalid date'),
+  tradeLicenceExpiry: z.string().datetime('Invalid date').optional(),
   reason: z.string().min(10, 'Reason must be at least 10 characters').max(500, 'Reason must be at most 500 characters').optional(),
 }).refine((data) => {
   if (data.decision === 'REJECTED' && !data.reason) {
@@ -31,6 +37,14 @@ export const companyVerifySchema = z.object({
 }, {
   message: 'Reason is required when rejecting',
   path: ['reason'],
+}).refine((data) => {
+  if (data.decision === 'APPROVED' && !data.tradeLicenceExpiry) {
+    return false
+  }
+  return true
+}, {
+  message: 'Trade licence expiry date is required when approving',
+  path: ['tradeLicenceExpiry'],
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -39,9 +53,11 @@ export const companyVerifySchema = z.object({
 export const userCreateSchema = z.object({
   fullName: z.string().min(1, 'Full name is required'),
   email: z.string().email('Invalid email address'),
+  phone: z.string().optional(),
   role: z.enum(['PURCHASER', 'SIGNER', 'SELECTOR', 'ATTACH_PAYMENT', 'CONFIRM_RECEIPT', 'CANCEL_ORDER', 'REVIEW_SUPPLIER']).default('PURCHASER'),
   permissions: z.array(z.string()).min(1, 'At least one permission is required'),
   signaturesNeeded: z.coerce.number().min(1, 'Signatures needed must be at least 1').optional(),
+  signatureImageUrl: z.string().refine(isSafeUrl, 'Invalid signature URL').optional(),
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -96,6 +112,7 @@ export const telegramRegenerateSchema = z.object({
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export const supplierProfileSchema = z.object({
   categoryIds: z.array(z.string()).min(1, 'Select at least one category'),
+  logoUrl: z.string().refine(isSafeUrl, 'Invalid logo URL').optional(),
   proformaPrefix: z.enum(['PI', 'PF', 'PFI', 'QT', 'QUO']),
   deliveryOffered: z.boolean(),
   freeDeliveryAbove: z.string().optional(),
