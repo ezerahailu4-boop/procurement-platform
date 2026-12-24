@@ -1,0 +1,46 @@
+"use client"
+
+import { useEffect, useState, useCallback } from 'react'
+
+export type SessionUser = {
+  id: string
+  companyId: string
+  email: string
+  fullName: string
+  role: string
+  permissions: string[]
+  telegramLinked: boolean
+}
+
+export function useSession() {
+  const [user, setUser] = useState<SessionUser | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+
+  const loadUser = useCallback(async () => {
+    try {
+      const res = await fetch('/api/auth/me')
+      if (res.ok) {
+        const data = await res.json()
+        setUser(data.user)
+      } else {
+        setUser(null)
+      }
+    } catch {
+      setUser(null)
+    } finally {
+      setIsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadUser()
+  }, [loadUser])
+
+  const logout = useCallback(async () => {
+    await fetch('/api/auth/login', { method: 'DELETE' })
+    setUser(null)
+    window.location.href = '/auth/login'
+  }, [])
+
+  return { user, logout, isLoading }
+}

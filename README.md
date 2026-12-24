@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Procurement Platform — Stage 1
+
+A modern B2B procurement platform connecting buying companies with manufacturers and wholesalers. Built with Next.js 15, TypeScript, Tailwind CSS, shadcn/ui, and Prisma.
+
+## Stage 1 Scope
+
+The base layer that everything else is built on:
+
+- **Company registration & verification** — buyer/supplier registration, TIN, trade licence, admin approval workflow
+- **User management** — roles (company_admin, purchaser, signer, selector, attach_payment, confirm_receipt, cancel_order, review_supplier), permissions, invites, signing rules, company stamp
+- **Telegram linking** — one-time codes, bot notifications, webhook handling
+- **Supplier profiles** — categories, logo, proforma prefix, delivery terms, payment terms
+- **Categories & units** — platform admin managed, soft-delete only
+- **Activity logging** — immutable audit trail with IP, channel, user, old/new values
+- **Security** — HTTPS, session timeouts, 5-attempt lockout, server-side permission checks, private uploads, bot secret token
+
+## Tech Stack
+
+- **Framework**: Next.js 15 (App Router), TypeScript
+- **Styling**: Tailwind CSS + shadcn/ui
+- **Database**: Prisma ORM (SQLite dev → PostgreSQL/Neon production)
+- **Auth**: JWT (httpOnly cookies) + bcrypt
+- **Validation**: Zod + React Hook Form
+- **Telegram Bot**: Webhook-based linking
+- **Email**: Nodemailer (dev-ready)
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+# Install dependencies
+npm install
+
+# Set up environment
+cp .env.example .env
+# Edit .env with your settings
+
+# Initialize database
+npx prisma db push
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+
+# Open http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Project Structure
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/
+  app/              # Next.js App Router pages & API routes
+  components/       # React components (shadcn/ui + custom)
+  hooks/            # Custom React hooks
+  lib/              # Prisma client, auth, email, security, validations
+prisma/
+  schema.prisma     # Database schema
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## API Routes
 
-## Learn More
+- `POST /api/auth/register` — Company registration
+- `POST /api/auth/login` — Login (sets session cookie)
+- `DELETE /api/auth/login` — Logout
+- `POST /api/auth/forgot-password` — Password reset request
+- `POST /api/auth/reset-password` — Password reset confirmation
+- `GET /api/auth/me` — Current session user
+- `GET/POST/PATCH/DELETE /api/companies` — Company management (admin)
+- `GET/POST/PATCH/DELETE /api/users` — User management
+- `POST /api/users/accept-invite` — Accept company invite
+- `GET/POST/PUT /api/supplier` — Supplier profile
+- `GET/POST/PATCH/DELETE /api/categories` — Categories (admin)
+- `POST/PUT/GET /api/telegram` — Telegram linking
+- `POST /api/telegram/webhook` — Telegram bot webhook
 
-To learn more about Next.js, take a look at the following resources:
+## Security Features
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+- Session timeout: 30 minutes
+- Max failed login attempts: 5 (15-minute lockout)
+- Invite links valid for 72 hours
+- Telegram codes: single-use, never expire until used
+- Last company admin cannot be deactivated
+- Activity log auto-delete: 60 days
+- Server-side permission enforcement on every request
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Production
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Switch `DATABASE_URL` to PostgreSQL/Neon and set `COOKIE_SECURE=true`. Enums, arrays, and Decimal types work natively on PostgreSQL.

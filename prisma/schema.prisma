@@ -1,0 +1,166 @@
+// Stage 1 Procurement Platform — Prisma Schema
+// Dev: SQLite (zero setup). Production: switch provider to "postgresql" (Neon) and set DATABASE_URL.
+// For production with enums/arrays/Decimal, use PostgreSQL. For SQLite dev, we use String/Float alternatives.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// COMPANY
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Company {
+  id                String   @id @default(cuid())
+  name              String   @unique
+  type              String   // BUYER | SUPPLIER
+  tin               String   @unique
+  tradeLicenceUrl   String?
+  tradeLicenceExpiry DateTime?
+  otherDocumentsUrl String?
+  city              String
+  address           String
+  contactName       String
+  phone             String
+  email             String   @unique
+  passwordHash      String
+  status            String   // PENDING | ACTIVE | REJECTED | SUSPENDED
+  verificationDecision String? // PENDING | APPROVED | REJECTED
+  verificationReason String?
+  verifiedAt        DateTime?
+  verifiedBy        String?
+  stampImageUrl     String?
+  signingRule       Int      @default(1) // signatures needed (1 to number of signers)
+  failedLoginAttempts Int    @default(0)
+  lockedUntil       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  users             User[]
+  supplierProfile   SupplierProfile?
+  activityLogs      ActivityLog[]
+
+  @@map("companies")
+  @@index([status])
+  @@index([type])
+  @@index([email])
+  @@index([tin])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// USER
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model User {
+  id                String   @id @default(cuid())
+  companyId         String
+  fullName          String
+  email             String
+  phone             String?
+  passwordHash      String?
+  role              String   // COMPANY_ADMIN | PURCHASER | SIGNER | SELECTOR | ...
+  permissions       String   @default("") // comma-separated: "purchaser,signer,selector"
+  signaturesNeeded  Int?
+  signatureImageUrl String?
+  pinHash           String?
+  telegramCode      String?   // one-time, long random code — works once, never expires until used
+  telegramLinked    Boolean   @default(false)
+  telegramChatId    String?
+  status            String   @default("INVITED") // INVITED | ACTIVE | DEACTIVATED
+  inviteToken       String?   // invite link token, valid 72 hours
+  inviteExpires     DateTime?
+  failedLoginAttempts Int    @default(0)
+  lockedUntil       DateTime?
+  passwordResetToken String?
+  passwordResetExpires DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  activityLogs      ActivityLog[]
+
+  @@map("users")
+  @@index([companyId])
+  @@index([email])
+  @@index([status])
+  @@index([telegramCode])
+  @@index([inviteToken])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// CATEGORY & UNIT (platform admin managed — soft delete only, never hard delete)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Category {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("categories")
+  @@index([active])
+  @@index([name])
+}
+
+model Unit {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("units")
+  @@index([active])
+  @@index([name])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// SUPPLIER PROFILE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model SupplierProfile {
+  id                String   @id @default(cuid())
+  companyId         String   @unique
+  categories        String   @default("") // comma-separated category IDs
+  logoUrl           String?
+  proformaPrefix    String   @default("PI") // PI, PF, PFI, QT, QUO
+  deliveryOffered   Boolean  @default(false)
+  freeDeliveryAbove Float?   // ETB
+  deliveryFee       Float?   // ETB
+  paymentTerm       String   @default("BEFORE_DELIVERY") // BEFORE_DELIVERY | AFTER_DELIVERY
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  company           Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@map("supplier_profiles")
+  @@index([companyId])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// ACTIVITY LOG (immutable audit trail, auto-delete after 60 days)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model ActivityLog {
+  id        String   @id @default(cuid())
+  companyId String?
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  oldValue  String?
+  newValue  String?
+  channel   String   // WEBSITE | TELEGRAM | API
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("activity_logs")
+  @@index([companyId])
+  @@index([userId])
+  @@index([createdAt])
+  @@index([action])
+}
