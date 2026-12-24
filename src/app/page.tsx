@@ -138,7 +138,7 @@ export default function HomePage() {
                     <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
                   </div>
                   <div className="text-[11px] font-medium text-muted-foreground rounded-md border bg-background px-3 py-0.5">
-                    procurement-platform-blush.vercel.app
+                    TAF Procurement workspace
                   </div>
                   <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
                     ● Live
