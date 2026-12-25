@@ -12,7 +12,7 @@ export const buttonVariants = cva(
       variant: {
         default: 'bg-primary text-primary-foreground shadow-sm hover:bg-primary/90',
         brand:
-          'bg-brand-gradient text-white shadow-sm shadow-primary/20 hover:opacity-95',
+          'taf-btn-sheen bg-brand-gradient text-white shadow-sm shadow-primary/20 hover:opacity-95',
         destructive:
           'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
         outline:

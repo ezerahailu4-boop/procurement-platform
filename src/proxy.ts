@@ -23,6 +23,9 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/units',
   '/api/upload',
   '/api/cron/cleanup-logs',
+  '/taf-mark.png',
+  '/taf-logo.png',
+  '/icon.png',
 ])
 
 function base64UrlToUint8Array(str: string): Uint8Array {
@@ -83,7 +86,8 @@ export async function proxy(req: NextRequest) {
     PUBLIC_EXACT_PATHS.has(pathname) ||
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api/telegram/webhook') ||
-    pathname.startsWith('/uploads/')
+    pathname.startsWith('/uploads/') ||
+    /\.(?:png|jpg|jpeg|svg|webp|ico|gif|woff2?)$/i.test(pathname)
   ) {
     return NextResponse.next()
   }
@@ -107,5 +111,5 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|.*\\.(?:png|jpg|jpeg|svg|webp|ico|gif|woff2?)$).*)'],
 }

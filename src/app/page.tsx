@@ -3,9 +3,12 @@ import { Button } from '@/components/ui/button'
 import { TafLogo } from '@/components/ui/taf-logo'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { Reveal } from '@/components/ui/reveal'
+import { ScrollProgress } from '@/components/ui/scroll-progress'
+import { SpotlightCard } from '@/components/ui/spotlight-card'
+import { TiltCard } from '@/components/ui/tilt-card'
+import { TrustMarquee } from '@/components/ui/trust-marquee'
 import {
   Building2,
-  Users,
   Send,
   ArrowRight,
   CheckCircle2,
@@ -23,7 +26,7 @@ export default function HomePage() {
       {/* Razor-thin signature TAF tricolor bar */}
       <div className="taf-stripe h-[3px] w-full shrink-0" aria-hidden />
 
-      {/* Clean Sticky Header — true 3-column centered nav */}
+      {/* Clean Sticky Header — true 3-column centered nav + live scroll progress */}
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
         <div className="container mx-auto grid h-16 max-w-6xl grid-cols-[auto_1fr_auto] items-center gap-4 px-4">
           <Link href="/" className="no-underline hover:no-underline justify-self-start">
@@ -57,6 +60,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
+        <ScrollProgress />
       </header>
 
       <main className="flex-1">
@@ -72,8 +76,15 @@ export default function HomePage() {
                   Verified B2B Procurement
                 </div>
 
-                <h1 className="taf-enter taf-delay-1 text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-[-0.03em] leading-[1.06] text-foreground text-balance">
-                  Procurement built for real trade teams.
+                <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-[-0.03em] leading-[1.06] text-foreground">
+                  <span className="taf-mask-line">
+                    <span style={{ animationDelay: '60ms' }}>Procurement built</span>
+                  </span>
+                  <span className="taf-mask-line">
+                    <span style={{ animationDelay: '150ms' }}>
+                      for <span className="text-primary">real trade teams.</span>
+                    </span>
+                  </span>
                 </h1>
 
                 <p className="taf-enter taf-delay-2 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl text-balance">
@@ -124,83 +135,98 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Authentic Workspace Ledger Card (no fake macOS dots) */}
+              {/* Right Interactive 3D-Tilt Workspace Ledger Card */}
               <div className="lg:col-span-5 taf-enter-card taf-delay-2">
-                <div className="rounded-xl border border-border bg-card shadow-lg shadow-stone-900/5 dark:shadow-black/30 overflow-hidden taf-card-hover">
-                  <div className="taf-stripe h-[3px] w-full" aria-hidden />
+                <TiltCard maxTilt={3.2}>
+                  <div className="rounded-xl border border-border bg-card shadow-xl shadow-stone-900/8 dark:shadow-black/40 overflow-hidden">
+                    <div className="taf-stripe h-[3px] w-full" aria-hidden />
 
-                  <div className="p-5 sm:p-6 border-b border-border/80 flex items-center justify-between gap-3">
-                    <TafLogo size={42} showWordmark subtitle="Verified Workspace" />
-                    <span className="inline-flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-success">
-                      <span className="taf-pulse-dot" />
-                      Active
-                    </span>
-                  </div>
+                    <div className="p-5 sm:p-6 border-b border-border/80 flex items-center justify-between gap-3">
+                      <TafLogo size={42} showWordmark subtitle="Verified Workspace" />
+                      <span className="inline-flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-success">
+                        <span className="taf-pulse-dot" />
+                        Active
+                      </span>
+                    </div>
 
-                  <div className="p-5 sm:p-6 space-y-5">
-                    {/* Approval chain */}
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground mb-2.5">
-                        Approval Chain
-                      </p>
-                      <div className="grid grid-cols-3 gap-2">
+                    <div className="p-5 sm:p-6 space-y-5">
+                      {/* Approval chain with sweeping progress rail */}
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                            Approval Chain
+                          </p>
+                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider">
+                            Live Workflow
+                          </span>
+                        </div>
+                        <div className="taf-rail-sweep h-[2px] w-full bg-border/80 rounded-full mb-3" aria-hidden />
+                        <div className="grid grid-cols-3 gap-2">
+                          {[
+                            { step: '1', role: 'Purchaser', cls: 'taf-step-1' },
+                            { step: '2', role: 'Signer', cls: 'taf-step-2' },
+                            { step: '3', role: 'Selector', cls: 'taf-step-3' },
+                          ].map((item) => (
+                            <div
+                              key={item.role}
+                              className={`rounded-lg border border-border/80 bg-muted/40 px-3 py-2.5 transition-colors ${item.cls}`}
+                            >
+                              <span className="block text-[10px] font-bold text-primary tabular-nums">
+                                STEP 0{item.step}
+                              </span>
+                              <span className="block text-xs font-semibold text-foreground mt-0.5">
+                                {item.role}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Verification ledger */}
+                      <div className="space-y-2.5 pt-1 border-t border-border/70">
+                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground pt-3">
+                          Compliance Checklist
+                        </p>
                         {[
-                          { step: '1', role: 'Purchaser', cls: 'taf-step-1' },
-                          { step: '2', role: 'Signer', cls: 'taf-step-2' },
-                          { step: '3', role: 'Selector', cls: 'taf-step-3' },
+                          { line: 'Trade licence reviewed & approved', delay: '260ms' },
+                          { line: 'Tax ID (TIN) checked against company record', delay: '380ms' },
+                          { line: 'Personal signatures & PINs encrypted', delay: '500ms' },
                         ].map((item) => (
                           <div
-                            key={item.role}
-                            className={`rounded-lg border border-border/80 bg-muted/40 px-3 py-2.5 transition-colors ${item.cls}`}
+                            key={item.line}
+                            style={{ animationDelay: item.delay }}
+                            className="taf-enter flex items-start gap-2.5 text-sm"
                           >
-                            <span className="block text-[10px] font-bold text-primary tabular-nums">
-                              STEP 0{item.step}
+                            <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
+                              <Check className="h-2.5 w-2.5 stroke-[3]" />
                             </span>
-                            <span className="block text-xs font-semibold text-foreground mt-0.5">
-                              {item.role}
-                            </span>
+                            <span className="text-foreground/90 text-xs leading-5">{item.line}</span>
                           </div>
                         ))}
                       </div>
                     </div>
 
-                    {/* Verification ledger */}
-                    <div className="space-y-2.5 pt-1 border-t border-border/70">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground pt-3">
-                        Compliance Checklist
-                      </p>
-                      {[
-                        'Trade licence reviewed & approved',
-                        'Tax ID (TIN) checked against company record',
-                        'Personal signatures & PINs encrypted',
-                      ].map((line) => (
-                        <div key={line} className="flex items-start gap-2.5 text-sm">
-                          <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-success/15 text-success">
-                            <Check className="h-2.5 w-2.5 stroke-[3]" />
-                          </span>
-                          <span className="text-foreground/90 text-xs leading-5">{line}</span>
-                        </div>
-                      ))}
+                    {/* Anchored Telegram strip */}
+                    <div className="bg-brand-panel px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-white">
+                      <div className="min-w-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-orange-300">
+                          Telegram Bot Connected
+                        </p>
+                        <p className="text-sm font-bold truncate">@tafprocurementbot</p>
+                      </div>
+                      <Send className="h-4 w-4 text-orange-300 shrink-0" />
                     </div>
                   </div>
-
-                  {/* Anchored Telegram strip */}
-                  <div className="bg-brand-panel px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-white">
-                    <div className="min-w-0">
-                      <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-orange-300">
-                        Telegram Bot Connected
-                      </p>
-                      <p className="text-sm font-bold truncate">@tafprocurementbot</p>
-                    </div>
-                    <Send className="h-4 w-4 text-orange-300 shrink-0" />
-                  </div>
-                </div>
+                </TiltCard>
               </div>
             </div>
           </div>
         </section>
 
-        {/* Buyer / Supplier Split & Core Capabilities */}
+        {/* Smooth Infinite Trust Marquee */}
+        <TrustMarquee />
+
+        {/* Buyer / Supplier Split & Core Capabilities with Cursor Spotlight */}
         <section id="platform" className="container mx-auto max-w-6xl px-4 py-18 sm:py-20">
           <Reveal className="max-w-2xl mb-12">
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary mb-2">
@@ -213,41 +239,47 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <Reveal delay={0}>
-            <div className="h-full rounded-xl border border-border border-t-[3px] border-t-primary bg-card p-7 shadow-sm taf-card-hover">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <ShoppingBag className="h-5 w-5" />
+              <SpotlightCard
+                className="h-full border-t-[3px] border-t-primary p-7"
+                spotlightColor="rgba(230, 90, 14, 0.12)"
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-xl font-bold tracking-tight">For Buying Companies</h3>
                 </div>
-                <h3 className="text-xl font-bold tracking-tight">For Buying Companies</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed text-balance">
-                Structure your procurement team with clear signing hierarchies and full accountability.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-sm">
-                <CheckItem text="Invite purchasers, signers, and selectors by email" />
-                <CheckItem text="Configure signing rules and 6-digit approval PINs" />
-                <CheckItem text="Audit every login and decision with IP & channel logs" />
-              </ul>
-            </div>
+                <p className="text-sm text-muted-foreground leading-relaxed text-balance">
+                  Structure your procurement team with clear signing hierarchies and full accountability.
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  <CheckItem text="Invite purchasers, signers, and selectors by email" />
+                  <CheckItem text="Configure signing rules and 6-digit approval PINs" />
+                  <CheckItem text="Audit every login and decision with IP & channel logs" />
+                </ul>
+              </SpotlightCard>
             </Reveal>
 
-            <Reveal delay={90}>
-            <div className="h-full rounded-xl border border-border border-t-[3px] border-t-success bg-card p-7 shadow-sm taf-card-hover">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-10 w-10 rounded-lg bg-success/12 text-success flex items-center justify-center shrink-0">
-                  <Factory className="h-5 w-5" />
+            <Reveal delay={100}>
+              <SpotlightCard
+                className="h-full border-t-[3px] border-t-success p-7"
+                spotlightColor="rgba(21, 128, 61, 0.12)"
+              >
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="h-10 w-10 rounded-lg bg-success/12 text-success flex items-center justify-center shrink-0">
+                    <Factory className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-xl font-bold tracking-tight">For Suppliers &amp; Manufacturers</h3>
                 </div>
-                <h3 className="text-xl font-bold tracking-tight">For Suppliers &amp; Manufacturers</h3>
-              </div>
-              <p className="text-sm text-muted-foreground leading-relaxed text-balance">
-                Present your business as a verified vendor ready for enterprise procurement orders.
-              </p>
-              <ul className="mt-5 space-y-2.5 text-sm">
-                <CheckItem text="Showcase product categories, logo & proforma prefix" />
-                <CheckItem text="Set delivery fees, free-delivery thresholds & payment terms" />
-                <CheckItem text="Receive instant approval updates directly on Telegram" />
-              </ul>
-            </div>
+                <p className="text-sm text-muted-foreground leading-relaxed text-balance">
+                  Present your business as a verified vendor ready for enterprise procurement orders.
+                </p>
+                <ul className="mt-5 space-y-2.5 text-sm">
+                  <CheckItem text="Showcase product categories, logo & proforma prefix" />
+                  <CheckItem text="Set delivery fees, free-delivery thresholds & payment terms" />
+                  <CheckItem text="Receive instant approval updates directly on Telegram" />
+                </ul>
+              </SpotlightCard>
             </Reveal>
           </div>
 
@@ -259,14 +291,14 @@ export default function HomePage() {
                 desc="Every company passes admin review with TIN checks and expiry tracking."
               />
             </Reveal>
-            <Reveal delay={80}>
+            <Reveal delay={90}>
               <FeatureCard
                 icon={Lock}
                 title="Enterprise Security"
                 desc="Bcrypt password & PIN hashing, lockout protection, signed cookies, and audit logs."
               />
             </Reveal>
-            <Reveal delay={160}>
+            <Reveal delay={180}>
               <FeatureCard
                 icon={Building2}
                 title="Multi-Tenant Isolation"
@@ -296,14 +328,14 @@ export default function HomePage() {
                   desc="Submit your TIN, contact details, and trade licence in under two minutes."
                 />
               </Reveal>
-              <Reveal delay={90}>
+              <Reveal delay={100}>
                 <StepColumn
                   step="02"
                   title="Get verified"
                   desc="Platform admins review your application and activate your company workspace."
                 />
               </Reveal>
-              <Reveal delay={180}>
+              <Reveal delay={200}>
                 <StepColumn
                   step="03"
                   title="Invite team & link Telegram"
@@ -317,50 +349,50 @@ export default function HomePage() {
         {/* Deep Obsidian Telegram CTA */}
         <section id="telegram" className="container mx-auto max-w-6xl px-4 py-18 sm:py-20">
           <Reveal>
-          <div className="relative overflow-hidden rounded-2xl bg-brand-panel text-white shadow-xl">
-            <div className="taf-stripe h-[3px] w-full" aria-hidden />
-            <div className="p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
-              <div className="max-w-xl">
-                <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-orange-300 mb-3">
-                  <Send className="h-3.5 w-3.5" />
-                  Telegram Mini App
-                </p>
-                <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">
-                  Your procurement desk, right inside Telegram.
-                </h2>
-                <p className="mt-3 text-stone-300 leading-relaxed text-balance">
-                  Sign in with email or a one-time code, check team stats, browse audit logs, and
-                  manage your company without opening a desktop browser.
-                </p>
-              </div>
+            <div className="relative overflow-hidden rounded-2xl bg-brand-panel text-white shadow-xl">
+              <div className="taf-stripe h-[3px] w-full" aria-hidden />
+              <div className="p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
+                <div className="max-w-xl">
+                  <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-orange-300 mb-3">
+                    <Send className="h-3.5 w-3.5" />
+                    Telegram Mini App
+                  </p>
+                  <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">
+                    Your procurement desk, right inside Telegram.
+                  </h2>
+                  <p className="mt-3 text-stone-300 leading-relaxed text-balance">
+                    Sign in with email or a one-time code, check team stats, browse audit logs, and
+                    manage your company without opening a desktop browser.
+                  </p>
+                </div>
 
-              <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
-                <a
-                  href="https://t.me/tafprocurementbot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full sm:w-auto"
-                >
-                  <Button
-                    size="lg"
-                    className="w-full sm:w-auto h-12 px-6 bg-white text-stone-900 hover:bg-stone-100 font-semibold gap-2"
+                <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
+                  <a
+                    href="https://t.me/tafprocurementbot"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full sm:w-auto"
                   >
-                    <Send className="h-4 w-4 text-primary" />
-                    Launch @tafprocurementbot
-                  </Button>
-                </a>
-                <Link href="/auth/register" className="w-full sm:w-auto no-underline hover:no-underline">
-                  <Button
-                    size="lg"
-                    variant="outline"
-                    className="w-full sm:w-auto h-12 px-6 border-white/25 bg-white/5 text-white hover:bg-white/15 hover:text-white font-semibold"
-                  >
-                    Create Account
-                  </Button>
-                </Link>
+                    <Button
+                      size="lg"
+                      className="group w-full sm:w-auto h-12 px-6 bg-white text-stone-900 hover:bg-stone-100 font-semibold gap-2"
+                    >
+                      <Send className="h-4 w-4 text-primary transition-transform group-hover:translate-x-0.5" />
+                      Launch @tafprocurementbot
+                    </Button>
+                  </a>
+                  <Link href="/auth/register" className="w-full sm:w-auto no-underline hover:no-underline">
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      className="w-full sm:w-auto h-12 px-6 border-white/25 bg-white/5 text-white hover:bg-white/15 hover:text-white font-semibold"
+                    >
+                      Create Account
+                    </Button>
+                  </Link>
+                </div>
               </div>
             </div>
-          </div>
           </Reveal>
         </section>
       </main>
@@ -404,19 +436,19 @@ function FeatureCard({
   desc: string
 }) {
   return (
-    <div className="h-full rounded-xl border border-border bg-card p-6 shadow-sm taf-card-hover">
+    <SpotlightCard className="h-full p-6" spotlightColor="rgba(230, 90, 14, 0.11)">
       <div className="h-9 w-9 rounded-lg bg-muted text-foreground flex items-center justify-center mb-4">
         <Icon className="h-4 w-4" />
       </div>
       <h3 className="font-bold text-base tracking-tight">{title}</h3>
       <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed text-balance">{desc}</p>
-    </div>
+    </SpotlightCard>
   )
 }
 
 function StepColumn({ step, title, desc }: { step: string; title: string; desc: string }) {
   return (
-    <div className="border-t-2 border-foreground/15 pt-5">
+    <div className="border-t-2 border-foreground/15 pt-5 transition-colors hover:border-primary/60">
       <span className="font-display text-3xl font-extrabold tracking-tight text-primary tabular-nums">
         {step}
       </span>

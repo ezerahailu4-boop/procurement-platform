@@ -10,7 +10,7 @@ interface RevealProps {
   y?: number
 }
 
-export function Reveal({ children, className, delay = 0, y = 20 }: RevealProps) {
+export function Reveal({ children, className, delay = 0, y = 24 }: RevealProps) {
   const ref = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
 
@@ -30,7 +30,7 @@ export function Reveal({ children, className, delay = 0, y = 20 }: RevealProps) 
           observer.unobserve(el)
         }
       },
-      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+      { threshold: 0.1, rootMargin: '0px 0px -36px 0px' }
     )
 
     observer.observe(el)
@@ -42,7 +42,9 @@ export function Reveal({ children, className, delay = 0, y = 20 }: RevealProps) 
       ref={ref}
       style={{
         transitionDelay: `${delay}ms`,
-        transform: visible ? 'translate3d(0, 0, 0)' : `translate3d(0, ${y}px, 0)`,
+        transform: visible
+          ? 'translate3d(0, 0, 0) scale(1)'
+          : `translate3d(0, ${y}px, 0) scale(0.985)`,
       }}
       className={cn(
         'transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform]',

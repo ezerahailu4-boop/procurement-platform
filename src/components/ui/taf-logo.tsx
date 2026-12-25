@@ -1,4 +1,3 @@
-import Image from 'next/image'
 import { cn } from '@/lib/utils'
 
 interface TafLogoProps {
@@ -19,16 +18,16 @@ export function TafLogo({
   return (
     <span className={cn('inline-flex items-center gap-2.5 shrink-0', className)}>
       <span
-        className="relative inline-flex shrink-0 overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-black/5"
+        className="relative inline-flex shrink-0 overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-black/10 transition-transform duration-300 hover:scale-105"
         style={{ width: size, height: size }}
       >
-        <Image
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
           src="/taf-mark.png"
           alt="TAF logo"
           width={size}
           height={size}
           className="h-full w-full object-contain"
-          priority
         />
       </span>
       {showWordmark && (
