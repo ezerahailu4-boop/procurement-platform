@@ -22,8 +22,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (existingCompany.email === data.email) field = 'email'
       else if (existingCompany.tin === data.tin) field = 'TIN'
       else if (existingCompany.name === data.name) field = 'company name'
+      const hint =
+        existingCompany.status === 'REJECTED'
+          ? ' This belongs to a rejected application — sign in on the Login page to fix and resubmit it.'
+          : ''
       return NextResponse.json(
-        { error: `${field} already registered` },
+        { error: `${field} already registered.${hint}`, existingStatus: existingCompany.status },
         { status: 409 }
       )
     }

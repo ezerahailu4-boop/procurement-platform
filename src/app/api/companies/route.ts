@@ -291,6 +291,24 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
 
       const nameChanged = data.name !== undefined && data.name !== company.name
       const tinChanged = data.tin !== undefined && data.tin !== company.tin
+
+      if (nameChanged || tinChanged) {
+        const conflict = await prisma.company.findFirst({
+          where: {
+            id: { not: targetCompanyId },
+            OR: [
+              ...(nameChanged ? [{ name: data.name }] : []),
+              ...(tinChanged ? [{ tin: data.tin }] : []),
+            ],
+          },
+          select: { tin: true },
+        })
+        if (conflict) {
+          const field = conflict.tin === data.tin ? 'TIN' : 'company name'
+          return NextResponse.json({ error: `This ${field} is already used by another company.` }, { status: 409 })
+        }
+      }
+
       const needsReverification = (nameChanged || tinChanged) && company.status === 'ACTIVE'
       const wantsResubmit = data.resubmit && company.status === 'REJECTED'
 
@@ -314,6 +332,7 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
           signingRule: data.signingRule ?? company.signingRule,
           status: nextStatus,
           verificationDecision: needsReverification || wantsResubmit ? 'PENDING' : company.verificationDecision,
+          verificationReason: wantsResubmit || needsReverification ? null : company.verificationReason,
         },
         select: companyPublicSelect,
       })

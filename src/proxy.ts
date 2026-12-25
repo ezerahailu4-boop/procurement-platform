@@ -17,6 +17,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/auth/reset-password',
   '/api/auth/pin-reset',
   '/api/auth/telegram',
+  '/api/companies/resubmit',
   '/api/users/accept-invite',
   '/api/telegram/webhook',
   '/api/categories',

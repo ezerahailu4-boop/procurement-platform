@@ -17,6 +17,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { FileUpload } from '@/components/upload/file-upload'
 import { Plus, RefreshCw, Phone, FileText, ExternalLink, AlertTriangle, Pencil } from 'lucide-react'
 
 interface Company {
@@ -61,6 +62,8 @@ export default function CompaniesPage() {
     address: '',
     contactName: '',
     phone: '',
+    tradeLicenceUrl: '',
+    otherDocumentsUrl: '',
   })
 
   const isPlatformAdmin = user?.role === 'PLATFORM_ADMIN'
@@ -157,6 +160,8 @@ export default function CompaniesPage() {
       address: company.address,
       contactName: company.contactName,
       phone: company.phone,
+      tradeLicenceUrl: company.tradeLicenceUrl || '',
+      otherDocumentsUrl: company.otherDocumentsUrl || '',
     })
     setEditOpen(true)
   }
@@ -170,6 +175,8 @@ export default function CompaniesPage() {
         body: JSON.stringify({
           companyId: selectedCompany.id,
           ...editForm,
+          tradeLicenceUrl: editForm.tradeLicenceUrl || undefined,
+          otherDocumentsUrl: editForm.otherDocumentsUrl || undefined,
           resubmit,
         }),
       })
@@ -326,6 +333,11 @@ export default function CompaniesPage() {
                       <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColor(company.status)}`}>
                         {company.status}
                       </span>
+                      {company.status === 'REJECTED' && company.verificationReason && (
+                        <p className="text-[11px] text-destructive/90 mt-1 max-w-[200px] truncate" title={company.verificationReason}>
+                          {company.verificationReason}
+                        </p>
+                      )}
                     </td>
                     <td className="p-3.5">{company._count?.users ?? 0}</td>
                     <td className="p-3.5 text-right">
@@ -602,6 +614,26 @@ export default function CompaniesPage() {
                 value={editForm.phone}
                 onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                 className="rounded-xl"
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2 pt-1">
+              <Label>Replace trade licence (optional)</Label>
+              <FileUpload
+                accept=".pdf,.jpg,.jpeg,.png"
+                maxSizeMB={5}
+                imageOnly={false}
+                folder="licences"
+                onUpload={(r) => setEditForm((prev) => ({ ...prev, tradeLicenceUrl: r.url }))}
+              />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Replace / add other documents (optional)</Label>
+              <FileUpload
+                accept=".pdf,.jpg,.jpeg,.png"
+                maxSizeMB={5}
+                imageOnly={false}
+                folder="documents"
+                onUpload={(r) => setEditForm((prev) => ({ ...prev, otherDocumentsUrl: r.url }))}
               />
             </div>
           </div>

@@ -21,7 +21,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const user = await prisma.user.findFirst({
       where: { email },
-      include: { company: { include: { supplierProfile: { select: { id: true } } } } },
+      include: { company: { include: { supplierProfile: { select: { id: true, categories: true } } } } },
     })
 
     if (!user) {
@@ -62,6 +62,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             user.company.verificationReason ? `: ${user.company.verificationReason}` : '.'
           }`,
           companyStatus: 'REJECTED',
+          reason: user.company.verificationReason || null,
+          canResubmit: user.role === 'COMPANY_ADMIN' || user.role === 'PLATFORM_ADMIN',
         },
         { status: 403 }
       )
@@ -97,7 +99,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     })
 
     const supplierProfileComplete =
-      user.company.type === 'SUPPLIER' ? Boolean(user.company.supplierProfile?.id) : true
+      user.company.type === 'SUPPLIER'
+        ? Boolean(user.company.supplierProfile?.id && user.company.supplierProfile?.categories?.trim())
+        : true
 
     return NextResponse.json({
       message: 'Logged in successfully',

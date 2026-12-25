@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -79,8 +80,10 @@ function formatEtb(value: string | number | null | undefined): string {
 }
 
 export default function SupplierPage() {
+  const router = useRouter()
   const { toast } = useToast()
   const [isSupplier, setIsSupplier] = useState<boolean | null>(null)
+  const [needsOnboarding, setNeedsOnboarding] = useState(false)
   const [company, setCompany] = useState<CompanySummary | null>(null)
   const [categories, setCategories] = useState<Category[]>([])
   const [catQuery, setCatQuery] = useState('')
@@ -108,6 +111,9 @@ export default function SupplierPage() {
       if (meRes.ok) {
         const me = await meRes.json()
         if (me.company) setCompany(me.company)
+        if (me.company?.type === 'SUPPLIER' && me.supplierProfileComplete === false) {
+          setNeedsOnboarding(true)
+        }
       }
 
       if (catRes.ok) {
@@ -224,11 +230,19 @@ export default function SupplierPage() {
 
       if (res.ok) {
         const result = await res.json()
+        const wasOnboarding = needsOnboarding
+        setNeedsOnboarding(false)
         toast({
-          title: 'Storefront Saved',
-          description: result.message || 'Your supplier profile is now live.',
+          title: wasOnboarding ? 'Storefront Complete!' : 'Storefront Saved',
+          description: wasOnboarding
+            ? 'Your workspace is now unlocked. Welcome aboard!'
+            : result.message || 'Your supplier profile is now live.',
           variant: 'success',
         })
+        if (wasOnboarding) {
+          router.push('/dashboard')
+          router.refresh()
+        }
       } else {
         const err = await res.json()
         const fieldMsg = err.details
@@ -301,6 +315,22 @@ export default function SupplierPage() {
 
   return (
     <div className="space-y-6">
+      {needsOnboarding && (
+        <div className="rounded-xl border border-warning/40 bg-warning/12 p-4 sm:p-5 flex items-start gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-warning text-warning-foreground">
+            <AlertTriangle className="h-4 w-4" />
+          </div>
+          <div className="space-y-0.5">
+            <p className="text-sm font-bold text-foreground">
+              Required step: Complete your supplier storefront to unlock your workspace
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Select at least one product category, confirm your proforma prefix, payment term, and delivery settings, then click <strong>Save Storefront</strong> to continue to your dashboard.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Executive Storefront Header */}
       <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="taf-stripe h-[3px] w-full" aria-hidden />

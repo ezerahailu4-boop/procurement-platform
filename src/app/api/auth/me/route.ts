@@ -28,7 +28,9 @@ export async function GET(): Promise<NextResponse> {
   await setSessionCookie(refreshedToken)
 
   const supplierProfileComplete =
-    company?.type === 'SUPPLIER' ? Boolean(company.supplierProfile?.id) : true
+    company?.type === 'SUPPLIER'
+      ? Boolean(company.supplierProfile?.id && company.supplierProfile?.categories?.trim())
+      : true
 
   return NextResponse.json({
     user,

@@ -168,6 +168,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
+    if (user.company.status === 'REJECTED') {
+      const reason = user.company.verificationReason ? `: ${user.company.verificationReason}` : '.'
+      return NextResponse.json(
+        { error: `Company registration was rejected${reason} Sign in on the website to fix and resubmit.` },
+        { status: 403 }
+      )
+    }
+
     if (user.company.status !== 'ACTIVE') {
       return NextResponse.json(
         { error: `Company is ${user.company.status.toLowerCase()}. Wait for approval.` },
