@@ -54,16 +54,28 @@ export function Navbar() {
   const pathname = usePathname()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [companyType, setCompanyType] = useState<string | null>(null)
 
   useEffect(() => {
     if (!user) return
-    fetch('/api/notifications')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => {
-        if (d && typeof d.unreadCount === 'number') setUnreadCount(d.unreadCount)
+    Promise.all([
+      fetch('/api/notifications').then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/auth/me').then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([notif, me]) => {
+        if (notif && typeof notif.unreadCount === 'number') setUnreadCount(notif.unreadCount)
+        if (me?.company?.type) setCompanyType(me.company.type)
       })
       .catch(() => {})
   }, [user, pathname])
+
+  const resolvedNavItems = navItems.map((item) => {
+    if (companyType === 'SUPPLIER') {
+      if (item.href === '/companies') return { ...item, label: 'My Company' }
+      if (item.href === '/supplier') return { ...item, label: 'Storefront' }
+    }
+    return item
+  })
 
   useEffect(() => {
     setMobileOpen(false)
@@ -79,7 +91,7 @@ export function Navbar() {
           </Link>
 
           <nav className="hidden lg:flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-1">
-            {navItems.map((item) => {
+            {resolvedNavItems.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
               return (
                 <Link
@@ -180,7 +192,7 @@ export function Navbar() {
 
       {mobileOpen && (
         <div className="lg:hidden border-t bg-card px-4 py-3 space-y-1 shadow-lg">
-          {navItems.map((item) => {
+          {resolvedNavItems.map((item) => {
             const Icon = item.icon
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
             return (

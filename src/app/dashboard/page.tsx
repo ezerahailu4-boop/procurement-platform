@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +19,12 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Clock,
+  AlertCircle,
+  Truck,
+  FileText,
+  Store,
+  Package,
+  ClipboardList,
 } from 'lucide-react'
 
 interface DashboardStats {
@@ -31,6 +37,22 @@ interface DashboardStats {
   }
 }
 
+interface SupplierProfileRecord {
+  id: string
+  categories: string
+  logoUrl: string | null
+  proformaPrefix: string
+  deliveryOffered: boolean
+  freeDeliveryAbove: number | null
+  deliveryFee: number | null
+  paymentTerm: string
+}
+
+interface CategoryItem {
+  id: string
+  name: string
+}
+
 interface ActivityLogItem {
   id: string
   action: string
@@ -40,11 +62,47 @@ interface ActivityLogItem {
   user: { fullName: string; email: string } | null
 }
 
+function getActivityMeta(action: string): {
+  label: string
+  icon: React.ElementType
+  tone: string
+} {
+  const upper = action.toUpperCase()
+  const label = upper
+    .split('_')
+    .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+    .join(' ')
+
+  if (upper.includes('FAILED') || upper.includes('REJECTED') || upper.includes('SUSPEND')) {
+    return { label, icon: AlertCircle, tone: 'bg-destructive/12 text-destructive' }
+  }
+  if (upper.includes('APPROVED') || upper.includes('LOGIN_SUCCESS') || upper.includes('SAVED')) {
+    return { label, icon: CheckCircle2, tone: 'bg-success/12 text-success' }
+  }
+  if (upper.includes('TELEGRAM')) {
+    return { label, icon: Send, tone: 'bg-info/12 text-info' }
+  }
+  if (upper.includes('COMPANY')) {
+    return { label, icon: Building2, tone: 'bg-primary/10 text-primary' }
+  }
+  if (upper.includes('USER') || upper.includes('INVITE')) {
+    return { label, icon: Users, tone: 'bg-primary/10 text-primary' }
+  }
+  return { label, icon: Activity, tone: 'bg-muted text-muted-foreground' }
+}
+
+function formatEtb(value: number | null | undefined): string {
+  if (value == null || Number.isNaN(value)) return '0'
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 }).format(value)
+}
+
 export default function DashboardPage() {
   const { user } = useSession()
   const { toast } = useToast()
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [recentLogs, setRecentLogs] = useState<ActivityLogItem[]>([])
+  const [supplierProfile, setSupplierProfile] = useState<SupplierProfileRecord | null>(null)
+  const [categories, setCategories] = useState<CategoryItem[]>([])
   const [supplierProfileComplete, setSupplierProfileComplete] = useState(true)
   const [loading, setLoading] = useState(true)
 
@@ -57,8 +115,11 @@ export default function DashboardPage() {
           fetch('/api/auth/me'),
         ])
 
+        let companyType: string | undefined
         if (statsRes.ok) {
-          setStats(await statsRes.json())
+          const data: DashboardStats = await statsRes.json()
+          setStats(data)
+          companyType = data.company?.type
         } else {
           toast({ title: 'Error', description: 'Failed to load dashboard data' })
         }
@@ -72,6 +133,20 @@ export default function DashboardPage() {
           if (typeof me.supplierProfileComplete === 'boolean') {
             setSupplierProfileComplete(me.supplierProfileComplete)
           }
+          companyType = companyType || me.company?.type
+        }
+
+        if (companyType === 'SUPPLIER') {
+          const [supRes, catRes] = await Promise.all([
+            fetch('/api/supplier'),
+            fetch('/api/categories'),
+          ])
+          if (supRes.ok) {
+            setSupplierProfile(await supRes.json())
+          }
+          if (catRes.ok) {
+            setCategories(await catRes.json())
+          }
         }
       } catch {
         toast({ title: 'Error', description: 'Something went wrong' })
@@ -82,6 +157,32 @@ export default function DashboardPage() {
 
     loadDashboard()
   }, [toast])
+
+  const isSupplier = stats?.company?.type === 'SUPPLIER'
+
+  const supplierCategoryNames = useMemo(() => {
+    if (!supplierProfile?.categories) return []
+    const map = new Map(categories.map((c) => [c.id, c.name]))
+    return supplierProfile.categories
+      .split(',')
+      .filter(Boolean)
+      .map((id) => map.get(id))
+      .filter((n): n is string => Boolean(n))
+  }, [supplierProfile, categories])
+
+  const supplierReadiness = useMemo(() => {
+    if (!isSupplier) return 100
+    const checks = [
+      stats?.company?.status === 'ACTIVE',
+      Boolean(supplierProfile?.logoUrl),
+      supplierCategoryNames.length > 0,
+      Boolean(supplierProfile?.proformaPrefix),
+      Boolean(supplierProfile?.paymentTerm) &&
+        (!supplierProfile?.deliveryOffered ||
+          (supplierProfile.freeDeliveryAbove != null && supplierProfile.deliveryFee != null)),
+    ]
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100)
+  }, [isSupplier, stats?.company?.status, supplierProfile, supplierCategoryNames.length])
 
   if (loading) {
     return (
@@ -138,106 +239,162 @@ export default function DashboardPage() {
   }
 
   const companyStatus = stats.company?.status ?? 'PENDING'
+  const year = new Date().getFullYear()
 
   return (
     <div className="space-y-6">
-      {/* Calm Executive Header */}
+      {/* Executive Header */}
       <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="taf-stripe h-[3px] w-full" aria-hidden />
         <div className="relative p-6 sm:p-7">
           <div className="absolute inset-0 bg-hero-glow opacity-80 pointer-events-none" />
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClass(companyStatus)}`}
-              >
-                {companyStatus === 'ACTIVE' ? (
-                  <CheckCircle2 className="h-3 w-3" />
-                ) : (
-                  <Clock className="h-3 w-3" />
-                )}
-                {companyStatus}
-              </span>
-              <span className="rounded-full border bg-background/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                {stats.company?.type || 'COMPANY'}
-              </span>
+            <div className="space-y-1.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClass(companyStatus)}`}
+                >
+                  {companyStatus === 'ACTIVE' ? (
+                    <CheckCircle2 className="h-3 w-3" />
+                  ) : (
+                    <Clock className="h-3 w-3" />
+                  )}
+                  {companyStatus}
+                </span>
+                <span className="rounded-full border bg-background/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  {isSupplier ? 'VERIFIED SUPPLIER' : stats.company?.type || 'COMPANY'}
+                </span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+                Welcome back, {user?.fullName || 'Team Member'}
+              </h1>
+              <p className="text-sm text-muted-foreground">
+                {isSupplier
+                  ? `${stats.company?.name || 'Your storefront'} — manage your vendor profile, invoicing terms, and team readiness.`
+                  : `${stats.company?.name || 'Your company workspace'} — live overview of team access and audit activity.`}
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Welcome back, {user?.fullName || 'Team Member'}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {stats.company?.name || 'Your company workspace'} — live overview of team access and audit activity.
-            </p>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/companies" className="no-underline hover:no-underline">
-              <Button variant="outline" size="sm" className="gap-1.5">
-                <Building2 className="h-4 w-4" />
-                Company
-              </Button>
-            </Link>
-            <Link href="/users" className="no-underline hover:no-underline">
-              <Button variant="brand" size="sm" className="gap-1.5">
-                <Users className="h-4 w-4" />
-                Manage Team
-              </Button>
-            </Link>
+            <div className="flex items-center gap-2 shrink-0">
+              <Link href="/companies" className="no-underline hover:no-underline">
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Building2 className="h-4 w-4" />
+                  {isSupplier ? 'My Company' : 'Company'}
+                </Button>
+              </Link>
+              <Link href={isSupplier ? '/supplier' : '/users'} className="no-underline hover:no-underline">
+                <Button variant="brand" size="sm" className="gap-1.5">
+                  {isSupplier ? (
+                    <>
+                      <Store className="h-4 w-4" />
+                      Edit Storefront
+                    </>
+                  ) : (
+                    <>
+                      <Users className="h-4 w-4" />
+                      Manage Team
+                    </>
+                  )}
+                </Button>
+              </Link>
+            </div>
           </div>
-        </div>
         </div>
       </div>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <MetricCard
-          label="Company Status"
-          value={companyStatus}
-          meta={stats.company?.type || 'COMPANY'}
-          badgeClass={getStatusBadgeClass(companyStatus)}
-          icon={Building2}
-          tone="primary"
-        />
-        <MetricCard
-          label="Active Users"
-          value={stats.stats.activeUsers}
-          meta={`${stats.stats.totalUsers} total team members`}
-          icon={Users}
-          tone="success"
-        />
-        <MetricCard
-          label="Telegram Linked"
-          value={stats.stats.telegramLinked}
-          meta={user?.telegramLinked ? 'Your account is linked' : 'Link your account'}
-          icon={Send}
-          tone="info"
-        />
-        <MetricCard
-          label="Activity Events"
-          value={stats.stats.recentActivity}
-          meta="Tracked in audit log"
-          icon={Activity}
-          tone="primary"
-        />
-      </div>
+      {/* Role-Specific KPI Row */}
+      {isSupplier ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <MetricCard
+            label="Storefront Readiness"
+            value={supplierReadiness}
+            suffix="%"
+            meta={supplierReadiness === 100 ? 'Ready for buyer RFQs' : 'Complete missing items'}
+            icon={Store}
+            tone={supplierReadiness === 100 ? 'success' : 'primary'}
+          />
+          <MetricCard
+            label="Active Categories"
+            value={supplierCategoryNames.length}
+            meta={
+              supplierCategoryNames.length > 0
+                ? supplierCategoryNames.slice(0, 2).join(', ')
+                : 'Select categories supplied'
+            }
+            icon={Tag}
+            tone="primary"
+          />
+          <MetricCard
+            label="Proforma Prefix"
+            value={supplierProfile?.proformaPrefix || 'PI'}
+            meta={`Sample: ${supplierProfile?.proformaPrefix || 'PI'}-${year}-0001`}
+            icon={FileText}
+            tone="info"
+          />
+          <MetricCard
+            label="Delivery & Terms"
+            value={supplierProfile?.deliveryOffered ? 'Delivery On' : 'Pickup Only'}
+            meta={
+              supplierProfile?.deliveryOffered
+                ? `Free > ${formatEtb(supplierProfile.freeDeliveryAbove)} ETB`
+                : supplierProfile?.paymentTerm === 'AFTER_DELIVERY'
+                  ? 'Pay after delivery'
+                  : 'Pay before delivery'
+            }
+            icon={Truck}
+            tone="success"
+          />
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <MetricCard
+            label="Company Status"
+            value={companyStatus}
+            meta={stats.company?.type || 'COMPANY'}
+            badgeClass={getStatusBadgeClass(companyStatus)}
+            icon={Building2}
+            tone="primary"
+          />
+          <MetricCard
+            label="Active Users"
+            value={stats.stats.activeUsers}
+            meta={`${stats.stats.totalUsers} total team members`}
+            icon={Users}
+            tone="success"
+          />
+          <MetricCard
+            label="Telegram Linked"
+            value={stats.stats.telegramLinked}
+            meta={user?.telegramLinked ? 'Your account is linked' : 'Link your account'}
+            icon={Send}
+            tone="info"
+          />
+          <MetricCard
+            label="Activity Events"
+            value={stats.stats.recentActivity}
+            meta="Tracked in audit log"
+            icon={Activity}
+            tone="primary"
+          />
+        </div>
+      )}
 
       {/* First-login Supplier Profile Prompt */}
-      {stats.company?.type === 'SUPPLIER' && !supplierProfileComplete && (
-        <div className="rounded-2xl border border-warning/35 bg-warning/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {isSupplier && !supplierProfileComplete && (
+        <div className="rounded-xl border border-warning/35 bg-warning/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-warning text-warning-foreground flex items-center justify-center shrink-0">
-              <ShieldCheck className="h-5 w-5" />
+            <div className="h-10 w-10 rounded-lg bg-warning text-warning-foreground flex items-center justify-center shrink-0">
+              <Store className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm text-foreground">Complete your supplier profile</h3>
+              <h3 className="font-semibold text-sm text-foreground">Complete your supplier storefront</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Add your categories, logo, proforma prefix, delivery options, and payment term so buyers can work with you.
               </p>
             </div>
           </div>
           <Link href="/supplier" className="no-underline hover:no-underline shrink-0">
-            <Button size="sm" className="bg-warning text-warning-foreground hover:opacity-95 gap-1.5">
+            <Button size="sm" className="bg-warning text-warning-foreground hover:opacity-95 gap-1.5 font-semibold">
               Complete Profile
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
@@ -245,11 +402,11 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Telegram Prompt (only when not linked) */}
+      {/* Telegram Prompt */}
       {!user?.telegramLinked && (
-        <div className="rounded-2xl border border-info/30 bg-info/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-xl border border-info/30 bg-info/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-info text-info-foreground flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-lg bg-info text-info-foreground flex items-center justify-center shrink-0">
               <Send className="h-4 w-4" />
             </div>
             <div>
@@ -260,11 +417,40 @@ export default function DashboardPage() {
             </div>
           </div>
           <Link href="/telegram-link" className="no-underline hover:no-underline shrink-0">
-            <Button size="sm" className="bg-info text-info-foreground hover:opacity-95 gap-1.5">
+            <Button size="sm" className="bg-info text-info-foreground hover:opacity-95 gap-1.5 font-semibold">
               Link Telegram
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
           </Link>
+        </div>
+      )}
+
+      {/* Supplier Trade Modules Preview (honest Stage 2 roadmap) */}
+      {isSupplier && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[
+            { icon: ClipboardList, title: 'Open RFQs', desc: 'Buyer quote requests matching your categories' },
+            { icon: FileText, title: 'Quotes & Proformas', desc: 'Send & track numbered proforma invoices' },
+            { icon: Package, title: 'Orders & Deliveries', desc: 'Fulfill confirmed purchase orders & receipts' },
+          ].map((mod) => (
+            <div
+              key={mod.title}
+              className="rounded-xl border border-dashed border-border bg-card/60 p-4 flex items-start gap-3"
+            >
+              <div className="h-9 w-9 rounded-lg bg-muted text-muted-foreground flex items-center justify-center shrink-0">
+                <mod.icon className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-foreground">{mod.title}</p>
+                  <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Soon
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{mod.desc}</p>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -273,13 +459,26 @@ export default function DashboardPage() {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Quick Actions</CardTitle>
-            <CardDescription>Jump straight to common tasks</CardDescription>
+            <CardDescription>
+              {isSupplier ? 'Manage your vendor account' : 'Jump straight to common tasks'}
+            </CardDescription>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-3">
-            <ActionTile href="/users" icon={Users} title="Users" desc="Roles & invites" />
-            <ActionTile href="/companies" icon={Building2} title="Company" desc="Verification info" />
-            <ActionTile href="/supplier" icon={ShieldCheck} title="Supplier" desc="Logo & terms" />
-            <ActionTile href="/categories" icon={Tag} title="Categories" desc="Products & units" />
+            {isSupplier ? (
+              <>
+                <ActionTile href="/supplier" icon={Store} title="Storefront" desc="Logo, prefix & terms" />
+                <ActionTile href="/users" icon={Users} title="My Team" desc="Roles & signers" />
+                <ActionTile href="/companies" icon={Building2} title="My Company" desc="TIN & trade licence" />
+                <ActionTile href="/categories" icon={Tag} title="Categories" desc="Catalog reference" />
+              </>
+            ) : (
+              <>
+                <ActionTile href="/users" icon={Users} title="Users" desc="Roles & invites" />
+                <ActionTile href="/companies" icon={Building2} title="Company" desc="Verification info" />
+                <ActionTile href="/supplier" icon={ShieldCheck} title="Supplier" desc="Logo & terms" />
+                <ActionTile href="/categories" icon={Tag} title="Categories" desc="Products & units" />
+              </>
+            )}
           </CardContent>
         </Card>
 
@@ -300,27 +499,29 @@ export default function DashboardPage() {
               </div>
             ) : (
               <div className="space-y-2">
-                {recentLogs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/70 px-3.5 py-2.5 transition-colors hover:bg-muted/40"
-                  >
-                    <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                      <Activity className="h-4 w-4" />
+                {recentLogs.map((log) => {
+                  const meta = getActivityMeta(log.action)
+                  const Icon = meta.icon
+                  return (
+                    <div
+                      key={log.id}
+                      className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/70 px-3.5 py-2.5 transition-colors hover:bg-muted/40"
+                    >
+                      <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${meta.tone}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium truncate">{meta.label}</p>
+                        <p className="text-xs text-muted-foreground truncate tabular-nums">
+                          {log.user?.fullName || 'System'} • {new Date(log.createdAt).toLocaleString()}
+                        </p>
+                      </div>
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground shrink-0">
+                        {log.channel}
+                      </span>
                     </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-medium truncate">
-                        {log.action.replaceAll('_', ' ')}
-                      </p>
-                      <p className="text-xs text-muted-foreground truncate tabular-nums">
-                        {log.user?.fullName || 'System'} • {new Date(log.createdAt).toLocaleString()}
-                      </p>
-                    </div>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground shrink-0">
-                      {log.channel}
-                    </span>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </CardContent>
@@ -342,6 +543,7 @@ function MetricCard({
   meta,
   icon: Icon,
   badgeClass,
+  suffix = '',
   tone = 'primary',
 }: {
   label: string
@@ -349,14 +551,15 @@ function MetricCard({
   meta: string
   icon: React.ElementType
   badgeClass?: string
+  suffix?: string
   tone?: keyof typeof ICON_TONE
 }) {
   return (
     <Card className="taf-card-hover hover:border-primary/35">
       <CardContent className="p-5">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-muted-foreground">{label}</span>
-          <div className={`h-8 w-8 rounded-xl flex items-center justify-center ${ICON_TONE[tone]}`}>
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-medium text-muted-foreground truncate">{label}</span>
+          <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${ICON_TONE[tone]}`}>
             <Icon className="h-4 w-4" />
           </div>
         </div>
@@ -366,14 +569,15 @@ function MetricCard({
               {value}
             </span>
           ) : typeof value === 'number' ? (
-            <p className="text-2xl font-bold tracking-tight tabular-nums">
+            <p className="font-display text-2xl font-extrabold tracking-tight tabular-nums">
               <NumberTicker value={value} duration={850} />
+              {suffix}
             </p>
           ) : (
-            <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
+            <p className="font-display text-2xl font-extrabold tracking-tight truncate">{value}</p>
           )}
         </div>
-        <p className="text-xs text-muted-foreground mt-1.5">{meta}</p>
+        <p className="text-xs text-muted-foreground mt-1.5 truncate">{meta}</p>
       </CardContent>
     </Card>
   )
