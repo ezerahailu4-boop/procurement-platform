@@ -6,7 +6,7 @@
     },
     {
       "path": "/api/cron/stage2-deadlines",
-      "schedule": "0 * * * *"
+      "schedule": "0 6 * * *"
     }
   ]
 }

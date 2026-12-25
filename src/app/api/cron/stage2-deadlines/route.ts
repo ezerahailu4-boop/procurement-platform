@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isLicenceExpiringSoon } from '@/lib/stage2-rules'
-import { notifyCompanyAdmins, notifyCompanyRole, notifyCompanyUsers, notifyPlatformAdmins } from '@/lib/notifications'
+import { notifyCompanyAdmins, notifyCompanyRole, notifyPlatformAdmins } from '@/lib/notifications'
+import { closeOverdueRfqs } from '@/lib/stage2-storage'
 
 // GET /api/cron/stage2-deadlines
 // - Transitions overdue OPEN RFQs -> EVALUATING (has quotes) or NO_QUOTES
@@ -20,42 +21,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const now = new Date()
   const in24h = new Date(now.getTime() + 24 * 60 * 60 * 1000)
 
-  let transitioned = 0
   let remindedSigners = 0
   let remindedSuppliers = 0
   let licenceWarnings = 0
 
-  // 1. Transition overdue OPEN RFQs
-  const overdue = await prisma.rfq.findMany({
-    where: { status: 'OPEN', deadline: { lte: now } },
-    select: {
-      id: true,
-      number: true,
-      title: true,
-      companyId: true,
-      createdBy: true,
-      round: true,
-    },
-  })
-
-  for (const rfq of overdue) {
-    const count = await prisma.quotation.count({
-      where: { rfqId: rfq.id, round: rfq.round, status: 'SUBMITTED' },
-    })
-    const nextStatus = count > 0 ? 'EVALUATING' : 'NO_QUOTES'
-    await prisma.rfq.update({ where: { id: rfq.id }, data: { status: nextStatus } })
-    transitioned++
-
-    // Per Stage 2 spec: Deadline passed notifies Purchaser, Selector, Signers (never includes prices!)
-    await notifyCompanyUsers({
-      companyId: rfq.companyId,
-      roles: ['SELECTOR', 'SIGNER'],
-      userIds: [rfq.createdBy],
-      type: 'SYSTEM',
-      title: 'RFQ Deadline Passed',
-      message: `${rfq.number} (${rfq.title}) closed with ${count} submitted quotation(s).`,
-    })
-  }
+  // 1. Transition overdue OPEN RFQs (uses atomic helper shared with live API routes)
+  const transitioned = await closeOverdueRfqs()
 
   // 2. 24-hour reminder for unsigned RFQs
   const unsignedSoon = await prisma.rfq.findMany({

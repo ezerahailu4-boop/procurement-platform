@@ -1,9 +1,33 @@
 import { readFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { resolve } from 'path'
-import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib'
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage } from 'pdf-lib'
+import fontkit from '@pdf-lib/fontkit'
 import { loadStoredFileBytes } from '@/lib/stage2-storage'
 import { formatAddisDateTime, formatEtb } from '@/lib/stage2-rules'
+
+let cachedEthiopicFontBytes: Buffer | null = null
+
+async function loadEthiopicFont(doc: PDFDocument): Promise<PDFFont | null> {
+  try {
+    if (!cachedEthiopicFontBytes) {
+      const fontPath = resolve(process.cwd(), 'public', 'fonts', 'NotoSansEthiopic.ttf')
+      if (!existsSync(fontPath)) return null
+      cachedEthiopicFontBytes = await readFile(fontPath)
+    }
+    doc.registerFontkit(fontkit)
+    return await doc.embedFont(cachedEthiopicFontBytes, { subset: true })
+  } catch {
+    return null
+  }
+}
+
+const ETHIOPIC_RE = /[\u1200-\u137F\u1380-\u139F\u2D80-\u2DDF\uAB00-\uAB2F]/
+
+function pickFont(text: string, base: PDFFont, ethiopic: PDFFont | null): PDFFont {
+  if (ethiopic && ETHIOPIC_RE.test(text)) return ethiopic
+  return base
+}
 
 const ORANGE = rgb(0.90, 0.35, 0.05) // #e65a0e
 const INK = rgb(0.13, 0.11, 0.09)
@@ -43,9 +67,9 @@ function drawTafStripe(page: ReturnType<PDFDocument['addPage']>, width: number, 
 }
 
 function safeText(input: string | null | undefined, maxLen = 120): string {
-  // Standard PDF Helvetica only supports WinAnsi; strip non-printable / unsupported symbols safely
+  // Keep ASCII, Latin-1, and Ethiopic/Amharic Unicode; strip unsupported emojis/control chars
   return String(input ?? '')
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, ' ')
+    .replace(/[^\x20-\x7E\xA0-\xFF\u1200-\u137F\u1380-\u139F\u2D80-\u2DDF\uAB00-\uAB2F]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, maxLen)
@@ -76,6 +100,7 @@ export async function generateRfqPdf(params: {
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
+  const ethiopic = await loadEthiopicFont(doc)
   const page = doc.addPage([595.28, 841.89]) // A4
   const { width, height } = page.getSize()
 
@@ -105,13 +130,14 @@ export async function generateRfqPdf(params: {
   // Meta grid
   let y = height - 108
   page.drawRectangle({ x: 40, y: y - 58, width: width - 80, height: 70, color: BG_SOFT, borderColor: BORDER, borderWidth: 0.75 })
-  page.drawText(`Title: ${safeText(params.title, 70)}`, { x: 52, y: y - 4, size: 11, font: bold, color: INK })
-  page.drawText(`Buyer: ${safeText(params.buyerCompanyName, 45)} (TIN ${safeText(params.buyerTin)})`, { x: 52, y: y - 22, size: 9, font, color: MUTED })
-  page.drawText(`Category: ${safeText(params.categoryName, 40)}`, { x: 52, y: y - 37, size: 9, font, color: MUTED })
-  page.drawText(
-    `Delivery: ${params.deliveryNeeded ? `Deliver to ${safeText(params.deliveryLocation, 45)}` : 'Buyer will collect'}`,
-    { x: 52, y: y - 51, size: 9, font, color: INK }
-  )
+  const rfqTitleTxt = `Title: ${safeText(params.title, 70)}`
+  page.drawText(rfqTitleTxt, { x: 52, y: y - 4, size: 11, font: pickFont(rfqTitleTxt, bold, ethiopic), color: INK })
+  const buyerTxt = `Buyer: ${safeText(params.buyerCompanyName, 45)} (TIN ${safeText(params.buyerTin)})`
+  page.drawText(buyerTxt, { x: 52, y: y - 22, size: 9, font: pickFont(buyerTxt, font, ethiopic), color: MUTED })
+  const catTxt = `Category: ${safeText(params.categoryName, 40)}`
+  page.drawText(catTxt, { x: 52, y: y - 37, size: 9, font: pickFont(catTxt, font, ethiopic), color: MUTED })
+  const delivTxt = `Delivery: ${params.deliveryNeeded ? `Deliver to ${safeText(params.deliveryLocation, 45)}` : 'Buyer will collect'}`
+  page.drawText(delivTxt, { x: 52, y: y - 51, size: 9, font: pickFont(delivTxt, font, ethiopic), color: INK })
   page.drawText(`Deadline (EAT):`, { x: 380, y: y - 22, size: 8.5, font: bold, color: MUTED })
   page.drawText(safeText(formatAddisDateTime(params.deadline)), { x: 380, y: y - 36, size: 10, font: bold, color: ORANGE })
   page.drawText(`Signatures: ${params.signatures.filter((s) => s.decision === 'SIGNED').length} / ${params.signaturesNeeded}`, { x: 380, y: y - 51, size: 9, font, color: MUTED })
@@ -132,9 +158,11 @@ export async function generateRfqPdf(params: {
     const rowBg = idx % 2 === 1 ? BG_SOFT : rgb(1, 1, 1)
     page.drawRectangle({ x: 40, y: y - 22, width: width - 80, height: 22, color: rowBg, borderColor: BORDER, borderWidth: 0.4 })
     page.drawText(String(idx + 1), { x: 50, y: y - 14, size: 9, font, color: MUTED })
-    page.drawText(safeText(item.description, 58), { x: 76, y: y - 14, size: 9, font, color: INK })
+    const descTxt = safeText(item.description, 58)
+    page.drawText(descTxt, { x: 76, y: y - 14, size: 9, font: pickFont(descTxt, font, ethiopic), color: INK })
     page.drawText(formatEtb(item.quantity), { x: 410, y: y - 14, size: 9, font: bold, color: INK })
-    page.drawText(safeText(item.unitName, 14), { x: 485, y: y - 14, size: 9, font, color: MUTED })
+    const unitTxt = safeText(item.unitName, 14)
+    page.drawText(unitTxt, { x: 485, y: y - 14, size: 9, font: pickFont(unitTxt, font, ethiopic), color: MUTED })
     y -= 22
   })
 
@@ -158,7 +186,8 @@ export async function generateRfqPdf(params: {
       page.drawImage(stampImg, { x: sx + 104, y: y - 54, width: dims.width, height: dims.height })
     }
     page.drawLine({ start: { x: sx + 10, y: y - 58 }, end: { x: sx + 152, y: y - 58 }, thickness: 0.6, color: BORDER })
-    page.drawText(safeText(sig.signerName, 24), { x: sx + 10, y: y - 70, size: 8.5, font: bold, color: INK })
+    const sigNameTxt = safeText(sig.signerName, 24)
+    page.drawText(sigNameTxt, { x: sx + 10, y: y - 70, size: 8.5, font: pickFont(sigNameTxt, bold, ethiopic), color: INK })
     page.drawText(`${safeText(sig.signerRole, 14)} | ${safeText(formatAddisDateTime(sig.signedAt))}`, { x: sx + 10, y: y - 82, size: 6.5, font, color: MUTED })
     sx += 174
   }
@@ -216,6 +245,7 @@ export async function generateQuotationPdf(params: {
   const doc = await PDFDocument.create()
   const font = await doc.embedFont(StandardFonts.Helvetica)
   const bold = await doc.embedFont(StandardFonts.HelveticaBold)
+  const ethiopic = await loadEthiopicFont(doc)
   const page = doc.addPage([595.28, 841.89])
   const { width, height } = page.getSize()
 
@@ -230,8 +260,10 @@ export async function generateQuotationPdf(params: {
     titleX = 108
   }
 
-  page.drawText(safeText(params.supplierName, 40), { x: titleX, y: height - 40, size: 15, font: bold, color: INK })
-  page.drawText(`TIN: ${safeText(params.supplierTin)} | ${safeText(params.supplierCity)}`, { x: titleX, y: height - 55, size: 9, font, color: MUTED })
+  const supNameTxt = safeText(params.supplierName, 40)
+  page.drawText(supNameTxt, { x: titleX, y: height - 40, size: 15, font: pickFont(supNameTxt, bold, ethiopic), color: INK })
+  const supCityTxt = `TIN: ${safeText(params.supplierTin)} | ${safeText(params.supplierCity)}`
+  page.drawText(supCityTxt, { x: titleX, y: height - 55, size: 9, font: pickFont(supCityTxt, font, ethiopic), color: MUTED })
 
   page.drawText('QUOTATION', { x: 420, y: height - 40, size: 18, font: bold, color: ORANGE })
   page.drawText(safeText(params.number), { x: 420, y: height - 56, size: 12, font: bold, color: INK })
@@ -241,8 +273,10 @@ export async function generateQuotationPdf(params: {
 
   // Meta
   let y = height - 106
-  page.drawText(`To: ${safeText(params.buyerName, 50)}`, { x: 40, y, size: 10, font: bold, color: INK })
-  page.drawText(`RFQ: ${safeText(params.rfqTitle, 60)}`, { x: 40, y: y - 16, size: 9, font, color: MUTED })
+  const toTxt = `To: ${safeText(params.buyerName, 50)}`
+  page.drawText(toTxt, { x: 40, y, size: 10, font: pickFont(toTxt, bold, ethiopic), color: INK })
+  const qRfqTitleTxt = `RFQ: ${safeText(params.rfqTitle, 60)}`
+  page.drawText(qRfqTitleTxt, { x: 40, y: y - 16, size: 9, font: pickFont(qRfqTitleTxt, font, ethiopic), color: MUTED })
   page.drawText(`Valid until: ${safeText(formatAddisDateTime(params.validUntil))}`, { x: 375, y, size: 9, font, color: INK })
   page.drawText(`Lead time: ${params.leadTimeDays} day(s)`, { x: 375, y: y - 15, size: 9, font, color: MUTED })
   page.drawText(
@@ -264,8 +298,10 @@ export async function generateQuotationPdf(params: {
     if (y < 230) return
     const bg = idx % 2 === 1 ? BG_SOFT : rgb(1, 1, 1)
     page.drawRectangle({ x: 40, y: y - 22, width: width - 80, height: 22, color: bg, borderColor: BORDER, borderWidth: 0.4 })
-    page.drawText(safeText(item.description, 38), { x: 48, y: y - 14, size: 8.5, font, color: INK })
-    page.drawText(`${formatEtb(item.quantity)} ${safeText(item.unitName, 6)}`, { x: 270, y: y - 14, size: 8, font, color: MUTED })
+    const qDescTxt = safeText(item.description, 38)
+    page.drawText(qDescTxt, { x: 48, y: y - 14, size: 8.5, font: pickFont(qDescTxt, font, ethiopic), color: INK })
+    const qQtyTxt = `${formatEtb(item.quantity)} ${safeText(item.unitName, 6)}`
+    page.drawText(qQtyTxt, { x: 270, y: y - 14, size: 8, font: pickFont(qQtyTxt, font, ethiopic), color: MUTED })
     page.drawText(formatEtb(item.unitPrice), { x: 330, y: y - 14, size: 8.5, font, color: INK })
     page.drawText(item.vatType === 'EXCLUDED' ? `+${item.vatRate}%` : item.vatType === 'INCLUDED' ? 'Incl.' : 'Exempt', { x: 410, y: y - 14, size: 8, font, color: MUTED })
     page.drawText(formatEtb(item.lineTotal), { x: 472, y: y - 14, size: 8.5, font: bold, color: INK })
@@ -304,7 +340,8 @@ export async function generateQuotationPdf(params: {
   // Notes
   if (params.notes) {
     page.drawText('Notes:', { x: 40, y: y - 10, size: 9, font: bold, color: MUTED })
-    page.drawText(safeText(params.notes, 90), { x: 40, y: y - 24, size: 8.5, font, color: INK })
+    const notesTxt = safeText(params.notes, 90)
+    page.drawText(notesTxt, { x: 40, y: y - 24, size: 8.5, font: pickFont(notesTxt, font, ethiopic), color: INK })
   }
 
   // Authorized signature & stamp
@@ -322,11 +359,10 @@ export async function generateQuotationPdf(params: {
     page.drawImage(stampImg, { x: 185, y: y - 62, width: dims.width, height: dims.height })
   }
   page.drawLine({ start: { x: 52, y: y - 65 }, end: { x: 256, y: y - 65 }, thickness: 0.6, color: BORDER })
-  page.drawText(
+  const signerLineTxt =
     safeText(params.signerName || 'Authorized Signatory', 34) +
-      (params.submittedAt ? ` | ${safeText(formatAddisDateTime(params.submittedAt))}` : ' (Draft)'),
-    { x: 52, y: y - 78, size: 7.5, font, color: MUTED }
-  )
+    (params.submittedAt ? ` | ${safeText(formatAddisDateTime(params.submittedAt))}` : ' (Draft)')
+  page.drawText(signerLineTxt, { x: 52, y: y - 78, size: 7.5, font: pickFont(signerLineTxt, font, ethiopic), color: MUTED })
 
   page.drawText('Generated by TAF Procurement Platform.', { x: 40, y: 28, size: 8, font, color: MUTED })
 

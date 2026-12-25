@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
-import { nextRfqNumber, findEligibleSuppliers } from '@/lib/stage2-storage'
+import { nextRfqNumber, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
 import { isDeadlinePassed, isLicenceExpired } from '@/lib/stage2-rules'
 import { notifyCompanyRole } from '@/lib/notifications'
 
@@ -38,6 +38,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       where: { id: user.companyId },
       select: { id: true, type: true },
     })
+
+    // Ensure any past-deadline OPEN RFQs transition immediately (no waiting for hourly cron)
+    await closeOverdueRfqs().catch(() => {})
 
     const where: Record<string, unknown> = {}
 

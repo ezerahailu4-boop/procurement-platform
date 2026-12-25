@@ -4,6 +4,7 @@ import { readFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { resolve, sep } from 'path'
 import { isLicenceExpired } from '@/lib/stage2-rules'
+import { notifyCompanyUsers } from '@/lib/notifications'
 
 const UPLOAD_DIR = resolve(process.cwd(), 'public', 'uploads')
 
@@ -119,4 +120,55 @@ export async function findEligibleSuppliers(categoryId: string) {
       .filter(Boolean)
     return cats.includes(categoryId)
   })
+}
+
+/**
+ * Exact-time lazy RFQ closer: immediately transitions any OPEN RFQ whose deadline
+ * has passed to EVALUATING (has submitted quotes) or NO_QUOTES, and notifies
+ * Purchaser (createdBy), Selectors, and Signers — atomically guarded so concurrent
+ * requests never send duplicate notifications.
+ */
+export async function closeOverdueRfqs(rfqId?: string): Promise<number> {
+  const now = new Date()
+  const overdue = await prisma.rfq.findMany({
+    where: {
+      status: 'OPEN',
+      deadline: { lte: now },
+      ...(rfqId ? { id: rfqId } : {}),
+    },
+    select: {
+      id: true,
+      number: true,
+      title: true,
+      companyId: true,
+      createdBy: true,
+      round: true,
+    },
+    take: 50,
+  })
+
+  let transitioned = 0
+  for (const rfq of overdue) {
+    const count = await prisma.quotation.count({
+      where: { rfqId: rfq.id, round: rfq.round, status: 'SUBMITTED' },
+    })
+    const nextStatus = count > 0 ? 'EVALUATING' : 'NO_QUOTES'
+    // Atomic compare-and-swap on status === 'OPEN' prevents duplicate notifications
+    const res = await prisma.rfq.updateMany({
+      where: { id: rfq.id, status: 'OPEN' },
+      data: { status: nextStatus },
+    })
+    if (res.count === 0) continue
+
+    transitioned++
+    await notifyCompanyUsers({
+      companyId: rfq.companyId,
+      roles: ['SELECTOR', 'SIGNER'],
+      userIds: [rfq.createdBy],
+      type: 'SYSTEM',
+      title: 'RFQ Deadline Passed',
+      message: `${rfq.number} (${rfq.title}) closed with ${count} submitted quotation(s).`,
+    }).catch((err) => console.error('Failed to notify overdue RFQ:', err))
+  }
+  return transitioned
 }

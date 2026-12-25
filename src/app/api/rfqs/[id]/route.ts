@@ -5,7 +5,7 @@ import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
 import { canTransitionRfqStatus, isDeadlinePassed } from '@/lib/stage2-rules'
-import { getPlatformVatRate, findEligibleSuppliers } from '@/lib/stage2-storage'
+import { getPlatformVatRate, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
 import { notifyCompanyAdmins, notifyCompanyRole } from '@/lib/notifications'
 
 // GET /api/rfqs/[id] — STRICT SEALED QUOTE RULE:
@@ -19,6 +19,9 @@ export async function GET(
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { id } = await context.params
+    // Close immediately if this RFQ's deadline has passed
+    await closeOverdueRfqs(id).catch(() => {})
+
     const rfq = await prisma.rfq.findUnique({
       where: { id },
       include: {
