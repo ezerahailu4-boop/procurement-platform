@@ -5,7 +5,12 @@ import { z } from 'zod'
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 export const isSafeUrl = (val: string) => {
   if (!val) return true
-  return val.startsWith('/uploads/') || val.startsWith('https://') || val.startsWith('http://')
+  return (
+    val.startsWith('/api/files/') ||
+    val.startsWith('/uploads/') ||
+    val.startsWith('https://') ||
+    val.startsWith('http://')
+  )
 }
 
 export const companyRegisterSchema = z.object({

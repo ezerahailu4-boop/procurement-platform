@@ -58,9 +58,15 @@ export default function RegisterPage() {
         router.push('/auth/login')
       } else {
         const err = await res.json()
+        const fieldMsg = err.details
+          ? Object.values(err.details as Record<string, string[] | undefined>)
+              .flat()
+              .filter(Boolean)
+              .join(' • ')
+          : ''
         toast({
           title: 'Registration failed',
-          description: err.error || 'Something went wrong',
+          description: fieldMsg || err.error || 'Something went wrong',
         })
       }
     } catch {
