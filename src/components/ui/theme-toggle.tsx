@@ -25,8 +25,10 @@ export function ThemeToggle({ className }: { className?: string }) {
       )}
       aria-label="Toggle color theme"
     >
-      <Moon className="h-4 w-4 dark:hidden" />
-      <Sun className="h-4 w-4 hidden dark:block" />
+      <span className="t-icon-swap h-4 w-4">
+        <Moon className="t-icon t-icon-light h-4 w-4" />
+        <Sun className="t-icon t-icon-dark h-4 w-4" />
+      </span>
     </button>
   )
 }

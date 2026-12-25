@@ -7,6 +7,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/components/ui/toaster'
 import { getStatusBadgeClass } from '@/lib/status'
+import { NumberTicker } from '@/components/affectui/number-ticker'
+import { Skeleton } from '@/components/affectui/shimmer-loader'
 import {
   Users,
   ShieldCheck,
@@ -84,15 +86,38 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-28 rounded-2xl bg-card border animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="rounded-xl border bg-card p-6 sm:p-7 space-y-3">
+          <Skeleton width={120} height={18} radius={999} />
+          <Skeleton width="42%" height={30} radius={8} />
+          <Skeleton width="58%" height={14} radius={6} />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-28 rounded-2xl bg-card border animate-pulse" />
+            <div key={n} className="rounded-2xl border bg-card p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <Skeleton width={90} height={12} radius={6} />
+                <Skeleton width={32} height={32} radius={10} />
+              </div>
+              <Skeleton width={64} height={28} radius={8} />
+              <Skeleton width="70%" height={12} radius={6} />
+            </div>
           ))}
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          <div className="lg:col-span-2 h-64 rounded-2xl bg-card border animate-pulse" />
-          <div className="lg:col-span-3 h-64 rounded-2xl bg-card border animate-pulse" />
+          <div className="lg:col-span-2 rounded-2xl border bg-card p-6 space-y-4">
+            <Skeleton width={120} height={18} radius={6} />
+            <div className="grid grid-cols-2 gap-3">
+              {[1, 2, 3, 4].map((n) => (
+                <Skeleton key={n} height={88} radius={12} />
+              ))}
+            </div>
+          </div>
+          <div className="lg:col-span-3 rounded-2xl border bg-card p-6 space-y-3">
+            <Skeleton width={140} height={18} radius={6} />
+            {[1, 2, 3, 4].map((n) => (
+              <Skeleton key={n} height={54} radius={12} />
+            ))}
+          </div>
         </div>
       </div>
     )
@@ -340,6 +365,10 @@ function MetricCard({
             <span className={`inline-flex rounded-full border px-2.5 py-0.5 text-sm font-bold ${badgeClass}`}>
               {value}
             </span>
+          ) : typeof value === 'number' ? (
+            <p className="text-2xl font-bold tracking-tight tabular-nums">
+              <NumberTicker value={value} duration={850} />
+            </p>
           ) : (
             <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
           )}

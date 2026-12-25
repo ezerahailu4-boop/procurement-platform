@@ -147,7 +147,15 @@ export function Toaster() {
               <div
                 className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconMeta.className}`}
               >
-                <Icon className="h-4 w-4" />
+                {variant === 'success' ? (
+                  <span className="t-success-check" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
+                ) : (
+                  <Icon className="h-4 w-4" />
+                )}
               </div>
             )}
             <div className="grid flex-1 gap-1 min-w-0">

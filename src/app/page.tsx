@@ -7,6 +7,9 @@ import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { SpotlightCard } from '@/components/ui/spotlight-card'
 import { TiltCard } from '@/components/ui/tilt-card'
 import { TrustMarquee } from '@/components/ui/trust-marquee'
+import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
+import { TextReveal } from '@/components/affectui/text-reveal'
+import { NumberTicker } from '@/components/affectui/number-ticker'
 import {
   Building2,
   Send,
@@ -135,9 +138,10 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Interactive 3D-Tilt Workspace Ledger Card */}
+              {/* Right Interactive 3D-Tilt Workspace Ledger Card with Libraries.dev BorderBeam */}
               <div className="lg:col-span-5 taf-enter-card taf-delay-2">
                 <TiltCard maxTilt={3.2}>
+                  <BorderBeamFrame colorVariant="sunset" size="md" duration={6.5} strength={0.9}>
                   <div className="rounded-xl border border-border bg-card shadow-xl shadow-stone-900/8 dark:shadow-black/40 overflow-hidden">
                     <div className="taf-stripe h-[3px] w-full" aria-hidden />
 
@@ -204,6 +208,32 @@ export default function HomePage() {
                           </div>
                         ))}
                       </div>
+                      <div className="grid grid-cols-3 gap-2 pt-3 border-t border-border/70">
+                        <div>
+                          <p className="text-lg font-extrabold tracking-tight text-foreground tabular-nums">
+                            <NumberTicker value={3} duration={700} delay={250} />
+                          </p>
+                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Signing roles
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-lg font-extrabold tracking-tight text-foreground tabular-nums">
+                            <NumberTicker value={6} duration={800} delay={320} />
+                          </p>
+                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Digit PIN lock
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-lg font-extrabold tracking-tight text-primary tabular-nums">
+                            <NumberTicker value={60} duration={950} delay={400} />
+                          </p>
+                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                            Day audit log
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
                     {/* Anchored Telegram strip */}
@@ -217,6 +247,7 @@ export default function HomePage() {
                       <Send className="h-4 w-4 text-orange-300 shrink-0" />
                     </div>
                   </div>
+                  </BorderBeamFrame>
                 </TiltCard>
               </div>
             </div>
@@ -232,9 +263,14 @@ export default function HomePage() {
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary mb-2">
               Platform Capabilities
             </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">
-              Purpose-built for both sides of the order.
-            </h2>
+            <TextReveal
+              as="h2"
+              by="word"
+              stagger={45}
+              duration={620}
+              text="Purpose-built for both sides of the order."
+              className="text-3xl sm:text-4xl font-bold tracking-tight text-balance"
+            />
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
@@ -315,9 +351,14 @@ export default function HomePage() {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary mb-2">
                 Onboarding
               </p>
-              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight">
-                Up and running in three steps.
-              </h2>
+              <TextReveal
+                as="h2"
+                by="word"
+                stagger={45}
+                duration={620}
+                text="Up and running in three steps."
+                className="text-3xl sm:text-4xl font-bold tracking-tight"
+              />
             </Reveal>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -346,9 +387,10 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* Deep Obsidian Telegram CTA */}
+        {/* Deep Obsidian Telegram CTA with Libraries.dev BorderBeam */}
         <section id="telegram" className="container mx-auto max-w-6xl px-4 py-18 sm:py-20">
           <Reveal>
+            <BorderBeamFrame colorVariant="sunset" size="md" duration={7} strength={0.75}>
             <div className="relative overflow-hidden rounded-2xl bg-brand-panel text-white shadow-xl">
               <div className="taf-stripe h-[3px] w-full" aria-hidden />
               <div className="p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
@@ -358,7 +400,13 @@ export default function HomePage() {
                     Telegram Mini App
                   </p>
                   <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-balance">
-                    Your procurement desk, right inside Telegram.
+                    <TextReveal
+                      as="span"
+                      by="word"
+                      stagger={40}
+                      duration={600}
+                      text="Your procurement desk, right inside Telegram."
+                    />
                   </h2>
                   <p className="mt-3 text-stone-300 leading-relaxed text-balance">
                     Sign in with email or a one-time code, check team stats, browse audit logs, and
@@ -393,6 +441,7 @@ export default function HomePage() {
                 </div>
               </div>
             </div>
+            </BorderBeamFrame>
           </Reveal>
         </section>
       </main>

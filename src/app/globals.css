@@ -562,3 +562,143 @@
     transition-duration: 150ms;
   }
 }
+
+/* =====================================================================
+   Transitions.dev recipes (https://github.com/Jakubantalik/transitions.dev)
+   Icon swap · Notification badge pop-in · Success check · Shimmer theme
+   ===================================================================== */
+:root {
+  --icon-swap-dur: 260ms;
+  --icon-swap-blur: 2.5px;
+  --icon-swap-start-scale: 0.3;
+  --icon-swap-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --badge-pop-dur: 460ms;
+  --badge-pop-ease: cubic-bezier(0.34, 1.35, 0.64, 1);
+
+  --check-opacity-dur: 480ms;
+  --check-rotate-dur: 480ms;
+  --check-rotate-from: 70deg;
+  --check-bob-dur: 480ms;
+  --check-y-amount: 16px;
+  --check-blur-dur: 480ms;
+  --check-blur-from: 8px;
+  --check-path-dur: 480ms;
+  --check-path-delay: 80ms;
+  --check-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --check-ease-bob: cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
+/* Icon swap (Moon <-> Sun morph with scale + blur) */
+.t-icon-swap {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+.t-icon-swap .t-icon {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--icon-swap-dur) var(--icon-swap-ease),
+    filter var(--icon-swap-dur) var(--icon-swap-ease),
+    transform var(--icon-swap-dur) var(--icon-swap-ease);
+  will-change: opacity, filter, transform;
+}
+.t-icon-swap .t-icon-light {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1) rotate(0deg);
+}
+.t-icon-swap .t-icon-dark {
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale)) rotate(-35deg);
+}
+.dark .t-icon-swap .t-icon-light {
+  opacity: 0;
+  filter: blur(var(--icon-swap-blur));
+  transform: scale(var(--icon-swap-start-scale)) rotate(35deg);
+}
+.dark .t-icon-swap .t-icon-dark {
+  opacity: 1;
+  filter: blur(0);
+  transform: scale(1) rotate(0deg);
+}
+
+/* Notification badge spring pop-in */
+@keyframes t-badge-in {
+  from {
+    opacity: 0;
+    filter: blur(2px);
+    transform: translate(-6px, 6px) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translate(0, 0) scale(1);
+  }
+}
+.t-badge-pop {
+  animation: t-badge-in var(--badge-pop-dur) var(--badge-pop-ease) both;
+}
+
+/* Success check with fade + rotate + blur + bob + SVG stroke-draw */
+.t-success-check {
+  display: inline-block;
+  transform-origin: center;
+  animation:
+    t-check-fade var(--check-opacity-dur) var(--check-ease-out) both,
+    t-check-rotate var(--check-rotate-dur) var(--check-ease-out) both,
+    t-check-blur var(--check-blur-dur) var(--check-ease-out) both,
+    t-check-bob var(--check-bob-dur) var(--check-ease-bob) both;
+}
+.t-success-check svg path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: t-check-draw var(--check-path-dur) var(--check-ease-out) var(--check-path-delay) forwards;
+}
+@keyframes t-check-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes t-check-rotate {
+  from { transform: rotate(var(--check-rotate-from)); }
+  to { transform: rotate(0deg); }
+}
+@keyframes t-check-blur {
+  from { filter: blur(var(--check-blur-from)); }
+  to { filter: blur(0); }
+}
+@keyframes t-check-bob {
+  from { translate: 0 var(--check-y-amount); }
+  to { translate: 0 0; }
+}
+@keyframes t-check-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Theme-sync affectUI Shimmer Loader colors to TAF warm light/dark tokens */
+.ui-shm,
+.ui-shm-text {
+  --ui-shm-base: hsl(var(--muted)) !important;
+  --ui-shm-glow: rgba(255, 255, 255, 0.72) !important;
+  --ui-shm-text: hsl(var(--muted-foreground)) !important;
+  --ui-shm-text-glow: hsl(var(--foreground)) !important;
+}
+.dark .ui-shm,
+.dark .ui-shm-text {
+  --ui-shm-base: hsl(var(--muted)) !important;
+  --ui-shm-glow: rgba(248, 130, 47, 0.14) !important;
+  --ui-shm-text: hsl(var(--muted-foreground)) !important;
+  --ui-shm-text-glow: hsl(var(--foreground)) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-icon-swap .t-icon,
+  .t-badge-pop,
+  .t-success-check,
+  .t-success-check svg path {
+    animation: none !important;
+    transition: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}

@@ -93,7 +93,7 @@ export function Navbar() {
                 >
                   {item.label}
                   {item.href === '/notifications' && unreadCount > 0 && (
-                    <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums">
+                    <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
@@ -198,7 +198,7 @@ export function Navbar() {
                   {item.label}
                 </span>
                 {item.href === '/notifications' && unreadCount > 0 && (
-                  <span className="rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold leading-none tabular-nums">
+                  <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold leading-none tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
