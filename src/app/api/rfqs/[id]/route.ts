@@ -1,0 +1,341 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { z } from 'zod'
+import { prisma } from '@/lib/prisma'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
+import { logActivity, getClientIP, withAuth } from '@/lib/security'
+import { rfqCreateSchema } from '@/lib/stage2-validations'
+import { canTransitionRfqStatus, isDeadlinePassed } from '@/lib/stage2-rules'
+import { getPlatformVatRate, findEligibleSuppliers } from '@/lib/stage2-storage'
+import { notifyCompanyAdmins, notifyCompanyRole } from '@/lib/notifications'
+
+// GET /api/rfqs/[id] — STRICT SEALED QUOTE RULE:
+// Never return quotation prices, line items, or totals to buyers or platform admin before the deadline!
+export async function GET(
+  _req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  try {
+    const user = await getSessionUser()
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+
+    const { id } = await context.params
+    const rfq = await prisma.rfq.findUnique({
+      where: { id },
+      include: {
+        company: { select: { id: true, name: true, tin: true, city: true } },
+        category: { select: { id: true, name: true } },
+        creator: { select: { id: true, fullName: true, email: true } },
+        items: { include: { unit: { select: { id: true, name: true } } } },
+        signatures: {
+          include: { user: { select: { id: true, fullName: true, role: true } } },
+          orderBy: { signedAt: 'asc' },
+        },
+        recipients: {
+          include: { supplier: { select: { id: true, name: true, city: true, status: true } } },
+          orderBy: { notifiedAt: 'desc' },
+        },
+      },
+    })
+
+    if (!rfq) return NextResponse.json({ error: 'RFQ not found' }, { status: 404 })
+
+    const isOwner = rfq.companyId === user.companyId
+    const isInvitedSupplier = rfq.recipients.some((r) => r.supplierId === user.companyId)
+    const admin = isPlatformAdmin(user)
+
+    if (!isOwner && !isInvitedSupplier && !admin) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
+
+    const now = new Date()
+    const deadlinePassed = isDeadlinePassed(rfq.deadline, now)
+    const vatRate = await getPlatformVatRate()
+
+    // Supplier sees ONLY their own quotation (never others)
+    let myQuotation = null
+    if (isInvitedSupplier && !isOwner) {
+      const q = await prisma.quotation.findFirst({
+        where: { rfqId: rfq.id, supplierId: user.companyId, round: rfq.round },
+        include: { items: true },
+      })
+      if (q) {
+        myQuotation = {
+          ...q,
+          subtotal: Number(q.subtotal),
+          vatTotal: Number(q.vatTotal),
+          deliveryFee: Number(q.deliveryFee),
+          total: Number(q.total),
+          items: q.items.map((it) => ({
+            ...it,
+            unitPrice: Number(it.unitPrice),
+            vatRate: Number(it.vatRate),
+            lineTotal: Number(it.lineTotal),
+          })),
+        }
+      }
+    }
+
+    // For buyer / platform admin: STRICTLY SEALED before deadline (null count, empty list)
+    let quoteCount: number | null = null
+    if ((isOwner || admin) && deadlinePassed) {
+      quoteCount = await prisma.quotation.count({
+        where: { rfqId: rfq.id, round: rfq.round, status: 'SUBMITTED' },
+      })
+    }
+
+    return NextResponse.json({
+      id: rfq.id,
+      number: rfq.number,
+      title: rfq.title,
+      status: rfq.status,
+      round: rfq.round,
+      deliveryNeeded: rfq.deliveryNeeded,
+      deliveryLocation: rfq.deliveryLocation,
+      attachmentFile: rfq.attachmentFile,
+      deadline: rfq.deadline.toISOString(),
+      deadlinePassed,
+      signaturesNeeded: rfq.signaturesNeeded,
+      rejectionReason: rfq.rejectionReason,
+      cancelReason: rfq.cancelReason,
+      createdAt: rfq.createdAt.toISOString(),
+      updatedAt: rfq.updatedAt.toISOString(),
+      company: rfq.company,
+      category: rfq.category,
+      creator: rfq.creator,
+      vatRate,
+      items: rfq.items.map((it) => ({
+        id: it.id,
+        description: it.description,
+        quantity: Number(it.quantity),
+        unit: it.unit,
+      })),
+      signatures: rfq.signatures.map((s) => ({
+        id: s.id,
+        decision: s.decision,
+        reason: s.reason,
+        signedAt: s.signedAt.toISOString(),
+        user: s.user,
+      })),
+      recipients: isOwner || admin
+        ? rfq.recipients.map((r) => ({
+            id: r.id,
+            round: r.round,
+            notifiedAt: r.notifiedAt?.toISOString() || null,
+            supplier: r.supplier,
+          }))
+        : [],
+      quotesSealed: !deadlinePassed,
+      quoteCount,
+      myQuotation,
+      viewer: isOwner ? 'BUYER' : admin ? 'ADMIN' : 'SUPPLIER',
+    })
+  } catch (error) {
+    console.error('Get RFQ error:', error)
+    return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
+  }
+}
+
+// PATCH /api/rfqs/[id] — edit (strips signatures!), send_for_signature, set_deadline, cancel
+export async function PATCH(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> }
+): Promise<NextResponse> {
+  return withAuth(req, async (user, req) => {
+    try {
+      const { id } = await context.params
+      const rfq = await prisma.rfq.findUnique({
+        where: { id },
+        include: { recipients: true },
+      })
+      if (!rfq) return NextResponse.json({ error: 'RFQ not found' }, { status: 404 })
+      if (rfq.companyId !== user.companyId && !isPlatformAdmin(user)) {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+
+      const body = await req.json()
+      const action = String(body.action || 'edit')
+
+      if (action === 'cancel') {
+        const reason = String(body.reason || '').trim()
+        if (reason.length < 5) {
+          return NextResponse.json({ error: 'Please provide a cancellation reason (5+ chars).' }, { status: 400 })
+        }
+        if (!canTransitionRfqStatus(rfq.status, 'CANCELLED')) {
+          return NextResponse.json({ error: `Cannot cancel an RFQ in ${rfq.status} status.` }, { status: 400 })
+        }
+        await prisma.rfq.update({
+          where: { id },
+          data: { status: 'CANCELLED', cancelReason: reason },
+        })
+        await logActivity({
+          companyId: rfq.companyId,
+          userId: user.id,
+          action: 'RFQ_CANCELLED',
+          entity: 'Rfq',
+          entityId: id,
+          oldValue: rfq.status,
+          newValue: `CANCELLED: ${reason}`,
+          channel: 'WEBSITE',
+          ipAddress: getClientIP(req),
+        })
+        // Notify invited suppliers if cancelled after opening
+        if (['OPEN', 'EVALUATING', 'NO_QUOTES'].includes(rfq.status)) {
+          for (const rec of rfq.recipients) {
+            await notifyCompanyAdmins({
+              companyId: rec.supplierId,
+              type: 'SYSTEM',
+              title: 'RFQ Cancelled',
+              message: `${rfq.number} (${rfq.title}) has been cancelled. Reason: ${reason}`,
+            })
+          }
+        }
+        return NextResponse.json({ message: 'RFQ cancelled.' })
+      }
+
+      if (action === 'set_deadline') {
+        const newDeadline = new Date(String(body.deadline || ''))
+        if (Number.isNaN(newDeadline.getTime()) || newDeadline.getTime() <= Date.now()) {
+          return NextResponse.json({ error: 'New deadline must be in the future.' }, { status: 400 })
+        }
+        const nextStatus = rfq.status === 'NO_QUOTES' ? 'OPEN' : rfq.status
+        if (rfq.status === 'CANCELLED' || rfq.status === 'EVALUATING') {
+          return NextResponse.json({ error: `Cannot change deadline in ${rfq.status} status.` }, { status: 400 })
+        }
+        // Per spec: a new deadline alone does NOT remove signatures!
+        await prisma.rfq.update({
+          where: { id },
+          data: {
+            deadline: newDeadline,
+            status: nextStatus,
+            reminded24hSigners: false,
+          },
+        })
+        await logActivity({
+          companyId: rfq.companyId,
+          userId: user.id,
+          action: 'RFQ_DEADLINE_UPDATED',
+          entity: 'Rfq',
+          entityId: id,
+          oldValue: rfq.deadline.toISOString(),
+          newValue: newDeadline.toISOString(),
+          channel: 'WEBSITE',
+          ipAddress: getClientIP(req),
+        })
+        return NextResponse.json({ message: 'Deadline updated.' })
+      }
+
+      if (action === 'send_for_signature') {
+        if (!canTransitionRfqStatus(rfq.status, 'WAITING_SIGNATURE')) {
+          return NextResponse.json({ error: `Cannot send for signature from ${rfq.status}.` }, { status: 400 })
+        }
+        if (isDeadlinePassed(rfq.deadline)) {
+          return NextResponse.json({ error: 'Deadline must be in the future before sending for signature.' }, { status: 400 })
+        }
+        const company = await prisma.company.findUnique({ where: { id: rfq.companyId } })
+        await prisma.rfq.update({
+          where: { id },
+          data: {
+            status: 'WAITING_SIGNATURE',
+            signaturesNeeded: Math.max(1, company?.signingRule || 1),
+            rejectionReason: null,
+          },
+        })
+        await logActivity({
+          companyId: rfq.companyId,
+          userId: user.id,
+          action: 'RFQ_SENT_FOR_SIGNATURE',
+          entity: 'Rfq',
+          entityId: id,
+          oldValue: rfq.status,
+          newValue: 'WAITING_SIGNATURE',
+          channel: 'WEBSITE',
+          ipAddress: getClientIP(req),
+        })
+        await notifyCompanyRole({
+          companyId: rfq.companyId,
+          role: 'SIGNER',
+          type: 'SYSTEM',
+          title: 'RFQ Needs Signature',
+          message: `${rfq.number} (${rfq.title}) is waiting for your PIN signature.`,
+        })
+        return NextResponse.json({ message: 'RFQ sent for signature.' })
+      }
+
+      // Edit action — changing an RFQ in WAITING_SIGNATURE/REJECTED/OPEN returns to DRAFT & REMOVES signatures!
+      if (rfq.status === 'CANCELLED' || rfq.status === 'EVALUATING') {
+        return NextResponse.json({ error: `Cannot edit an RFQ in ${rfq.status} status.` }, { status: 400 })
+      }
+      if (rfq.status === 'OPEN' && isDeadlinePassed(rfq.deadline)) {
+        return NextResponse.json({ error: 'Cannot edit an RFQ after its deadline has passed.' }, { status: 400 })
+      }
+
+      const data = rfqCreateSchema.parse(body)
+      const deadlineDate = new Date(data.deadline)
+      if (Number.isNaN(deadlineDate.getTime()) || deadlineDate.getTime() <= Date.now()) {
+        return NextResponse.json({ error: 'Deadline must be in the future.' }, { status: 400 })
+      }
+
+      const eligibleSuppliers = await findEligibleSuppliers(data.categoryId)
+      const stripSignatures = rfq.status === 'WAITING_SIGNATURE' || rfq.status === 'OPEN' || rfq.status === 'REJECTED'
+
+      await prisma.$transaction(async (tx) => {
+        if (stripSignatures) {
+          await tx.rfqSignature.deleteMany({ where: { rfqId: id } })
+        }
+        await tx.rfqItem.deleteMany({ where: { rfqId: id } })
+        await tx.rfq.update({
+          where: { id },
+          data: {
+            title: data.title,
+            categoryId: data.categoryId,
+            deliveryNeeded: data.deliveryNeeded,
+            deliveryLocation: data.deliveryNeeded ? data.deliveryLocation?.trim() || null : null,
+            attachmentFile: data.attachmentUrl ?? rfq.attachmentFile,
+            deadline: deadlineDate,
+            status: data.sendForSignature ? 'WAITING_SIGNATURE' : 'DRAFT',
+            rejectionReason: null,
+            items: {
+              create: data.items.map((it) => ({
+                description: it.description,
+                quantity: it.quantity,
+                unitId: it.unitId,
+              })),
+            },
+          },
+        })
+      })
+
+      await logActivity({
+        companyId: rfq.companyId,
+        userId: user.id,
+        action: 'RFQ_EDITED',
+        entity: 'Rfq',
+        entityId: id,
+        oldValue: rfq.status,
+        newValue: data.sendForSignature ? 'WAITING_SIGNATURE' : 'DRAFT',
+        channel: 'WEBSITE',
+        ipAddress: getClientIP(req),
+      })
+
+      return NextResponse.json({
+        message: stripSignatures
+          ? 'RFQ updated. Previous signatures were cleared — send for signature again.'
+          : 'RFQ updated.',
+        supplierCount: eligibleSuppliers.length,
+        warning:
+          eligibleSuppliers.length < 3
+            ? `This category currently has only ${eligibleSuppliers.length} active supplier(s).`
+            : null,
+      })
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return NextResponse.json(
+          { error: error.issues[0]?.message || 'Validation error', details: error.flatten().fieldErrors },
+          { status: 400 }
+        )
+      }
+      console.error('Update RFQ error:', error)
+      return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })
+    }
+  })
+}

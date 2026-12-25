@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -47,6 +47,40 @@ export default function SettingsPage() {
   const [pinResetPassword, setPinResetPassword] = useState('')
   const [pinResetToken, setPinResetToken] = useState('')
   const [pinResetNewPin, setPinResetNewPin] = useState('')
+  const [vatRate, setVatRate] = useState('15')
+  const [vatSaving, setVatSaving] = useState(false)
+
+  useEffect(() => {
+    if (!user) return
+    fetch('/api/settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && typeof d.vatRate === 'number') setVatRate(String(d.vatRate))
+      })
+      .catch(() => {})
+  }, [user])
+
+  const handleSaveVatRate = async () => {
+    setVatSaving(true)
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vatRate: Number(vatRate) }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        toast({ title: 'VAT rate updated', description: data.message })
+        setVatRate(String(data.vatRate))
+      } else {
+        toast({ title: 'Error', description: data.error || 'Could not update VAT rate.' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
+    } finally {
+      setVatSaving(false)
+    }
+  }
 
   const handlePinResetRequest = async () => {
     if (!pinResetPassword) return
@@ -493,6 +527,38 @@ export default function SettingsPage() {
               <p className="text-xs text-muted-foreground">
                 Company settings can only be modified by the company administrator.
               </p>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Platform VAT Rate</CardTitle>
+              <CardDescription>
+                Used when suppliers mark quotations as VAT Excluded. Changes apply to new quotations only.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col sm:flex-row items-end gap-3">
+              <div className="space-y-1.5 w-full sm:w-48">
+                <Label>Default VAT rate (%)</Label>
+                <Input
+                  type="number"
+                  min="0"
+                  max="50"
+                  step="0.01"
+                  value={vatRate}
+                  disabled={user?.role !== 'PLATFORM_ADMIN'}
+                  onChange={(e) => setVatRate(e.target.value)}
+                />
+              </div>
+              {user?.role === 'PLATFORM_ADMIN' ? (
+                <Button variant="brand" disabled={vatSaving} onClick={handleSaveVatRate}>
+                  {vatSaving ? 'Saving...' : 'Save VAT Rate'}
+                </Button>
+              ) : (
+                <p className="text-xs text-muted-foreground pb-2">
+                  Managed by Platform Admin.
+                </p>
+              )}
             </CardContent>
           </Card>
 

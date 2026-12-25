@@ -131,3 +131,40 @@ export async function notifyCompanyAdmins({
     )
   )
 }
+
+/** Notify all active users in a company holding a given role/permission (e.g. SIGNER, PURCHASER, SELECTOR) */
+export async function notifyCompanyRole({
+  companyId,
+  role,
+  type,
+  title,
+  message,
+}: {
+  companyId: string
+  role: string
+  type: NotificationType
+  title: string
+  message: string
+}) {
+  const users = await prisma.user.findMany({
+    where: {
+      companyId,
+      status: 'ACTIVE',
+      OR: [{ role }, { permissions: { contains: role } }],
+    },
+    select: { id: true, telegramLinked: true, telegramChatId: true },
+  })
+
+  await Promise.all(
+    users.map((u) =>
+      createNotification({
+        companyId,
+        userId: u.id,
+        type,
+        title,
+        message,
+        telegramChatId: u.telegramLinked ? u.telegramChatId : null,
+      }).catch((err) => console.error(`Failed to notify ${role}:`, err))
+    )
+  )
+}

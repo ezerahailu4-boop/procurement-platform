@@ -24,6 +24,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/api/units',
   '/api/upload',
   '/api/cron/cleanup-logs',
+  '/api/cron/stage2-deadlines',
   '/taf-mark.png',
   '/taf-logo.png',
   '/icon.png',

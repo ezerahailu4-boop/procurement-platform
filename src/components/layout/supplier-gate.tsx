@@ -12,7 +12,7 @@ export function SupplierGate() {
   const router = useRouter()
 
   useEffect(() => {
-    if (pathname === '/supplier' || pathname.startsWith('/supplier/')) return
+    if (pathname === '/supplier') return
 
     let cancelled = false
     fetch('/api/auth/me')

@@ -425,31 +425,30 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* Supplier Trade Modules Preview (honest Stage 2 roadmap) */}
+      {/* Supplier Trade Modules (Stage 2 live!) */}
       {isSupplier && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {[
-            { icon: ClipboardList, title: 'Open RFQs', desc: 'Buyer quote requests matching your categories' },
-            { icon: FileText, title: 'Quotes & Proformas', desc: 'Send & track numbered proforma invoices' },
-            { icon: Package, title: 'Orders & Deliveries', desc: 'Fulfill confirmed purchase orders & receipts' },
+            { href: '/supplier/products', icon: Package, title: 'My Products', desc: 'Publish tiered pricing, stock & delivery options', badge: 'Live' },
+            { href: '/rfqs', icon: ClipboardList, title: 'Open RFQs', desc: 'Buyer quote requests matching your categories', badge: 'Live' },
+            { href: '/quotations', icon: FileText, title: 'Quotes & Proformas', desc: 'Submit & track numbered sealed quotations', badge: 'Live' },
           ].map((mod) => (
-            <div
-              key={mod.title}
-              className="rounded-xl border border-dashed border-border bg-card/60 p-4 flex items-start gap-3"
-            >
-              <div className="h-9 w-9 rounded-lg bg-muted text-muted-foreground flex items-center justify-center shrink-0">
-                <mod.icon className="h-4 w-4" />
-              </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <p className="text-sm font-semibold text-foreground">{mod.title}</p>
-                  <span className="rounded bg-muted px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-muted-foreground">
-                    Soon
-                  </span>
+            <Link key={mod.title} href={mod.href} className="no-underline hover:no-underline group">
+              <div className="h-full rounded-xl border border-border bg-card p-4 flex items-start gap-3 taf-card-hover hover:border-primary/40">
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
+                  <mod.icon className="h-4 w-4" />
                 </div>
-                <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{mod.desc}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-foreground">{mod.title}</p>
+                    <span className="rounded bg-success/12 text-success border border-success/25 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                      {mod.badge}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{mod.desc}</p>
+                </div>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       )}
@@ -473,10 +472,10 @@ export default function DashboardPage() {
               </>
             ) : (
               <>
+                <ActionTile href="/products" icon={Package} title="Products" desc="Search supplier catalog" />
+                <ActionTile href="/rfqs" icon={ClipboardList} title="RFQs" desc="Create & track quotes" />
                 <ActionTile href="/users" icon={Users} title="Users" desc="Roles & invites" />
                 <ActionTile href="/companies" icon={Building2} title="Company" desc="Verification info" />
-                <ActionTile href="/supplier" icon={ShieldCheck} title="Supplier" desc="Logo & terms" />
-                <ActionTile href="/categories" icon={Tag} title="Categories" desc="Products & units" />
               </>
             )}
           </CardContent>

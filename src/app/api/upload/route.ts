@@ -14,6 +14,8 @@ const ALLOWED_FOLDERS = new Set([
   'logos',
   'signatures',
   'stamps',
+  'products',
+  'rfqs',
 ])
 
 const PRIVATE_DOC_FOLDERS = new Set(['licences', 'documents'])

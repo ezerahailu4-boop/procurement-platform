@@ -28,14 +28,19 @@ import {
   Send,
   LogOut,
   ChevronDown,
+  Package,
+  ClipboardList,
+  FileText,
+  PenLine,
 } from 'lucide-react'
 
-const navItems = [
+const baseNavItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/products', label: 'Products', icon: Package },
+  { href: '/rfqs', label: 'RFQs', icon: ClipboardList },
+  { href: '/quotations', label: 'Quotes', icon: FileText },
   { href: '/companies', label: 'Companies', icon: Building2 },
   { href: '/users', label: 'Users', icon: Users },
-  { href: '/supplier', label: 'Supplier', icon: ShieldCheck },
-  { href: '/categories', label: 'Categories', icon: Tag },
   { href: '/notifications', label: 'Activity', icon: Bell },
 ]
 
@@ -69,10 +74,10 @@ export function Navbar() {
       .catch(() => {})
   }, [user, pathname])
 
-  const resolvedNavItems = navItems.map((item) => {
+  const resolvedNavItems = baseNavItems.map((item) => {
     if (companyType === 'SUPPLIER') {
+      if (item.href === '/products') return { ...item, href: '/supplier/products', label: 'My Products' }
       if (item.href === '/companies') return { ...item, label: 'My Company' }
-      if (item.href === '/supplier') return { ...item, label: 'Storefront' }
     }
     return item
   })
@@ -92,12 +97,14 @@ export function Navbar() {
 
           <nav className="hidden lg:flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-1">
             {resolvedNavItems.map((item) => {
-              const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+              const active =
+                pathname === item.href ||
+                (item.href !== '/supplier' && pathname.startsWith(`${item.href}/`))
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all no-underline hover:no-underline inline-flex items-center gap-1.5 ${
+                  className={`whitespace-nowrap rounded-md px-2.5 xl:px-3 py-1.5 text-xs xl:text-sm font-medium transition-all no-underline hover:no-underline inline-flex items-center gap-1.5 ${
                     active
                       ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
@@ -146,6 +153,26 @@ export function Navbar() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {companyType !== 'SUPPLIER' && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/rfqs/sign" className="w-full text-foreground no-underline hover:no-underline">
+                      <PenLine className="h-4 w-4 text-muted-foreground" />
+                      RFQ Sign Queue
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link href="/supplier" className="w-full text-foreground no-underline hover:no-underline">
+                    <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+                    {companyType === 'SUPPLIER' ? 'Storefront Studio' : 'Supplier Profile'}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/categories" className="w-full text-foreground no-underline hover:no-underline">
+                    <Tag className="h-4 w-4 text-muted-foreground" />
+                    Categories & Units
+                  </Link>
+                </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link href="/settings" className="w-full text-foreground no-underline hover:no-underline">
                     <Settings className="h-4 w-4 text-muted-foreground" />
@@ -220,6 +247,29 @@ export function Navbar() {
           <div className="border-t pt-2 mt-2 space-y-1">
             {user ? (
               <>
+                {companyType !== 'SUPPLIER' && (
+                  <Link
+                    href="/rfqs/sign"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                  >
+                    <PenLine className="h-4 w-4" />
+                    RFQ Sign Queue
+                  </Link>
+                )}
+                <Link
+                  href="/supplier"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                >
+                  <ShieldCheck className="h-4 w-4" />
+                  {companyType === 'SUPPLIER' ? 'Storefront Studio' : 'Supplier Profile'}
+                </Link>
+                <Link
+                  href="/categories"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                >
+                  <Tag className="h-4 w-4" />
+                  Categories & Units
+                </Link>
                 <Link
                   href="/settings"
                   className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"

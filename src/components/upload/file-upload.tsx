@@ -3,7 +3,7 @@
 import { useState, useId } from 'react'
 import { Upload, AlertCircle, CheckCircle2, FileText, Loader2 } from 'lucide-react'
 
-type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures' | 'stamps'
+type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures' | 'stamps' | 'products' | 'rfqs'
 
 interface FileUploadProps {
   accept?: string

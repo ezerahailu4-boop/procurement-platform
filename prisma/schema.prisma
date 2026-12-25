@@ -43,6 +43,11 @@ model Company {
   supplierProfile   SupplierProfile?
   activityLogs      ActivityLog[]
   notifications     Notification[]
+  products          Product[]
+  rfqs              Rfq[]
+  rfqInvitations    RfqRecipient[]
+  quotations        Quotation[]
+  sequences         SupplierSequence[]
 
   @@map("companies")
   @@index([status])
@@ -66,6 +71,8 @@ model User {
   signaturesNeeded  Int?
   signatureImageUrl String?
   pinHash           String?
+  pinFailedAttempts Int       @default(0)
+  pinLockedUntil    DateTime?
   telegramCode      String?   // one-time, long random code — works once, never expires until used
   telegramLinked    Boolean   @default(false)
   telegramChatId    String?
@@ -87,6 +94,9 @@ model User {
   company           Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
   activityLogs      ActivityLog[]
   notifications     Notification[]
+  rfqsCreated       Rfq[]          @relation("RfqCreator")
+  rfqSignatures     RfqSignature[]
+  quotationsSigned  Quotation[]    @relation("QuotationSigner")
 
   @@map("users")
   @@index([companyId])
@@ -106,6 +116,9 @@ model Category {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  products  Product[]
+  rfqs      Rfq[]
+
   @@map("categories")
   @@index([active])
   @@index([name])
@@ -117,6 +130,9 @@ model Unit {
   active    Boolean  @default(true)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  products  Product[]
+  rfqItems  RfqItem[]
 
   @@map("units")
   @@index([active])
@@ -225,4 +241,232 @@ model UploadedFile {
   @@map("uploaded_files")
   @@index([folder])
   @@index([createdAt])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 2 — PLATFORM SETTINGS & SUPPLIER QUOTATION SEQUENCES
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("platform_settings")
+}
+
+model SupplierSequence {
+  companyId  String
+  prefix     String
+  lastNumber Int     @default(0)
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, prefix])
+  @@map("supplier_sequences")
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 2 — SUPPLIER PRODUCTS, TIERED PRICES & IMAGES
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Product {
+  id            String   @id @default(cuid())
+  companyId     String
+  categoryId    String
+  unitId        String
+  name          String
+  itemCode      String?
+  description   String
+  specification String?
+  currency      String   @default("ETB")
+  vatType       String   @default("EXCLUDED") // INCLUDED | EXCLUDED | EXEMPT
+  minOrderQty   Decimal  @db.Decimal(14, 2)
+  stock         String   @default("IN_STOCK") // IN_STOCK | ON_ORDER | OUT_OF_STOCK
+  leadTimeDays  Int      @default(0)
+  validUntil    DateTime
+  visible       Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  company    Company            @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  category   Category           @relation(fields: [categoryId], references: [id])
+  unit       Unit               @relation(fields: [unitId], references: [id])
+  priceTiers ProductPriceTier[]
+  images     ProductImage[]
+
+  @@unique([companyId, itemCode])
+  @@map("products")
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([unitId])
+  @@index([visible])
+  @@index([validUntil])
+}
+
+model ProductPriceTier {
+  id           String   @id @default(cuid())
+  productId    String
+  minQty       Decimal  @db.Decimal(14, 2)
+  unitPrice    Decimal  @db.Decimal(14, 2)
+  deliveryType String   @default("NOT_OFFERED") // FREE | PAID | NOT_OFFERED
+  deliveryFee  Decimal? @db.Decimal(14, 2)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_price_tiers")
+  @@index([productId])
+}
+
+model ProductImage {
+  id        String @id @default(cuid())
+  productId String
+  file      String
+  position  Int    @default(0)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@map("product_images")
+  @@index([productId])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 2 — RFQS, SIGNATURES & INVITED SUPPLIERS
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Rfq {
+  id                 String   @id @default(cuid())
+  number             String   @unique
+  companyId          String
+  createdBy          String
+  categoryId         String
+  title              String
+  deliveryNeeded     Boolean  @default(true)
+  deliveryLocation   String?
+  attachmentFile     String?
+  deadline           DateTime
+  signaturesNeeded   Int      @default(1)
+  status             String   @default("DRAFT") // DRAFT | WAITING_SIGNATURE | OPEN | REJECTED | EVALUATING | NO_QUOTES | CANCELLED
+  rejectionReason    String?
+  cancelReason       String?
+  round              Int      @default(1)
+  reminded24hSigners Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  creator    User           @relation("RfqCreator", fields: [createdBy], references: [id])
+  category   Category       @relation(fields: [categoryId], references: [id])
+  items      RfqItem[]
+  signatures RfqSignature[]
+  recipients RfqRecipient[]
+  quotations Quotation[]
+
+  @@map("rfqs")
+  @@index([companyId])
+  @@index([categoryId])
+  @@index([status])
+  @@index([deadline])
+}
+
+model RfqItem {
+  id          String  @id @default(cuid())
+  rfqId       String
+  description String
+  quantity    Decimal @db.Decimal(14, 2)
+  unitId      String
+
+  rfq            Rfq             @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  unit           Unit            @relation(fields: [unitId], references: [id])
+  quotationItems QuotationItem[]
+
+  @@map("rfq_items")
+  @@index([rfqId])
+}
+
+model RfqSignature {
+  id            String   @id @default(cuid())
+  rfqId         String
+  userId        String
+  decision      String   // SIGNED | REJECTED
+  signatureFile String?
+  stampFile     String?
+  reason        String?
+  signedAt      DateTime @default(now())
+
+  rfq  Rfq  @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("rfq_signatures")
+  @@index([rfqId])
+  @@index([userId])
+}
+
+model RfqRecipient {
+  id          String    @id @default(cuid())
+  rfqId       String
+  supplierId  String
+  round       Int       @default(1)
+  notifiedAt  DateTime?
+  reminded24h Boolean   @default(false)
+
+  rfq      Rfq     @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplier Company @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+
+  @@unique([rfqId, supplierId, round])
+  @@map("rfq_recipients")
+  @@index([rfqId])
+  @@index([supplierId])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 2 — SUPPLIER QUOTATIONS (SEALED UNTIL RFQ DEADLINE)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Quotation {
+  id            String    @id @default(cuid())
+  rfqId         String
+  supplierId    String
+  round         Int       @default(1)
+  number        String
+  status        String    @default("DRAFT") // DRAFT | SUBMITTED | WITHDRAWN
+  currency      String    @default("ETB")
+  subtotal      Decimal   @db.Decimal(14, 2)
+  vatTotal      Decimal   @db.Decimal(14, 2)
+  deliveryType  String    @default("NOT_OFFERED") // FREE | PAID | NOT_OFFERED
+  deliveryFee   Decimal   @default(0) @db.Decimal(14, 2)
+  total         Decimal   @db.Decimal(14, 2)
+  leadTimeDays  Int       @default(0)
+  paymentTerm   String    @default("BEFORE_DELIVERY") // BEFORE_DELIVERY | AFTER_DELIVERY
+  validUntil    DateTime
+  notes         String?
+  submittedAt   DateTime?
+  signedBy      String?
+  signatureFile String?
+  stampFile     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  rfq      Rfq             @relation(fields: [rfqId], references: [id], onDelete: Cascade)
+  supplier Company         @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  signer   User?           @relation("QuotationSigner", fields: [signedBy], references: [id])
+  items    QuotationItem[]
+
+  @@unique([rfqId, supplierId, round])
+  @@map("quotations")
+  @@index([rfqId])
+  @@index([supplierId])
+  @@index([status])
+}
+
+model QuotationItem {
+  id          String  @id @default(cuid())
+  quotationId String
+  rfqItemId   String
+  unitPrice   Decimal @db.Decimal(14, 2)
+  vatType     String  @default("EXCLUDED") // INCLUDED | EXCLUDED | EXEMPT
+  vatRate     Decimal @db.Decimal(5, 2)
+  lineTotal   Decimal @db.Decimal(14, 2)
+
+  quotation Quotation @relation(fields: [quotationId], references: [id], onDelete: Cascade)
+  rfqItem   RfqItem   @relation(fields: [rfqItemId], references: [id])
+
+  @@map("quotation_items")
+  @@index([quotationId])
+  @@index([rfqItemId])
 }
