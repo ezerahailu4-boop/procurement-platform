@@ -9,6 +9,31 @@ let cachedBot: Telegraf<Context> | null = null
 const MAX_WRONG_ATTEMPTS = parseInt(process.env.MAX_FAILED_LOGIN_ATTEMPTS || '5', 10)
 const LOCKOUT_MINUTES = parseInt(process.env.LOCKOUT_DURATION_MINUTES || '15', 10)
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+}
+
+type TelegramInlineButton =
+  | { text: string; web_app: { url: string } }
+  | { text: string; callback_data: string }
+
+function buildMainKeyboard(miniAppUrl: string | null, includeQuickActions = false) {
+  const rows: TelegramInlineButton[][] = []
+  if (miniAppUrl) {
+    rows.push([{ text: 'Open TAF Procurement App', web_app: { url: miniAppUrl } }])
+  }
+  if (includeQuickActions) {
+    rows.push([
+      { text: 'Account Status', callback_data: 'cb_status' },
+      { text: 'Help & Commands', callback_data: 'cb_help' },
+    ])
+  }
+  return rows.length > 0 ? { reply_markup: { inline_keyboard: rows } } : undefined
+}
+
 function getMiniAppUrl(): string | null {
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
   return appUrl ? `${appUrl}/tma` : null
@@ -151,14 +176,11 @@ async function linkAccountByCode(ctx: Context, rawCode: string, fromPlainText = 
     await refreshChatMenuButton(ctx)
     const miniAppUrl = getMiniAppUrl()
     await ctx.reply(
-      `Hi ${user.fullName}, you are connected to ${user.company.name}.`,
-      miniAppUrl
-        ? {
-            reply_markup: {
-              inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
-            },
-          }
-        : undefined
+      `✅ <b>Connected!</b>\n\nHi ${escapeHtml(user.fullName)}, you are connected to <b>${escapeHtml(user.company.name)}</b>.`,
+      {
+        parse_mode: 'HTML',
+        ...buildMainKeyboard(miniAppUrl, true),
+      }
     )
   } catch (error) {
     console.error('Telegram link error:', error)
@@ -200,28 +222,25 @@ function registerHandlers(instance: Telegraf<Context>) {
 
       if (linked && linked.telegramLinked) {
         await ctx.reply(
-          `Hi ${linked.fullName}, you are connected to ${linked.company.name}.\n\n` +
-            `Use /app to open the Procurement Mini App, /status to check your account, or /help for commands.`,
-          miniAppUrl
-            ? {
-                reply_markup: {
-                  inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
-                },
-              }
-            : undefined
+          `<b>TAF Procurement</b>\n\n` +
+            `Hi ${escapeHtml(linked.fullName)}, you are connected to <b>${escapeHtml(linked.company.name)}</b>.\n\n` +
+            `Tap below to open your workspace or check your account anytime.`,
+          {
+            parse_mode: 'HTML',
+            ...buildMainKeyboard(miniAppUrl, true),
+          }
         )
         return
       }
 
       await ctx.reply(
-        `This bot is for invited users. Send your code, or ask your company admin.`,
-        miniAppUrl
-          ? {
-              reply_markup: {
-                inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
-              },
-            }
-          : undefined
+        `<b>TAF Procurement</b>\n\n` +
+          `This bot is for invited users. Send your code, or ask your company admin.\n\n` +
+          `<i>Already have an account? Open the Mini App below to sign in with email.</i>`,
+        {
+          parse_mode: 'HTML',
+          ...buildMainKeyboard(miniAppUrl),
+        }
       )
       return
     }
@@ -244,28 +263,41 @@ function registerHandlers(instance: Telegraf<Context>) {
       await ctx.reply('Mini App URL is not configured yet.')
       return
     }
-    await ctx.reply('Open the Procurement Mini App:', {
-      reply_markup: {
-        inline_keyboard: [[{ text: 'Open Procurement App', web_app: { url: miniAppUrl } }]],
-      },
-    })
-  })
-
-  /** /help */
-  instance.command('help', async (ctx) => {
     await ctx.reply(
-      `Procurement Platform Bot Commands\n\n` +
-        `Send your personal code directly (or /link <code>) to link your account.\n` +
-        `/app — Open Procurement Mini App\n` +
-        `/status — Check your linking status\n` +
-        `/unlink — Disconnect your Telegram account\n` +
-        `/help — Show this help message`
+      `<b>TAF Procurement Mini App</b>\nOpen your verified workspace right inside Telegram:`,
+      {
+        parse_mode: 'HTML',
+        ...buildMainKeyboard(miniAppUrl, true),
+      }
     )
   })
 
+  /** /help */
+  const replyHelp = async (ctx: Context) => {
+    await ctx.reply(
+      `<b>TAF Procurement Bot</b>\n\n` +
+        `Send your personal one-time code directly (or <code>/link &lt;code&gt;</code>) to connect.\n\n` +
+        `<b>Commands</b>\n` +
+        `• /app — Open Procurement Mini App\n` +
+        `• /status — Check your account &amp; role\n` +
+        `• /unlink — Disconnect your Telegram\n` +
+        `• /help — Show this help message`,
+      {
+        parse_mode: 'HTML',
+        ...buildMainKeyboard(getMiniAppUrl()),
+      }
+    )
+  }
+
+  instance.command('help', replyHelp)
+
   /** /status — check linking status */
-  instance.command('status', async (ctx) => {
-    const chatId = ctx.chat.id.toString()
+  const replyStatus = async (ctx: Context) => {
+    const chatId = ctx.chat?.id.toString()
+    if (!chatId) {
+      await ctx.reply('Unable to identify this chat. Please try again.')
+      return
+    }
 
     try {
       const user = await prisma.user.findFirst({
@@ -284,17 +316,34 @@ function registerHandlers(instance: Telegraf<Context>) {
       }
 
       await ctx.reply(
-        `Linking Status\n\n` +
-          `- Account: ${user.fullName}\n` +
-          `- Company: ${user.company.name}\n` +
-          `- Role: ${user.role}\n` +
-          `- Status: ${user.status}\n` +
-          `- Linked: Yes`
+        `<b>Account Status</b>\n\n` +
+          `<b>Name:</b> ${escapeHtml(user.fullName)}\n` +
+          `<b>Company:</b> ${escapeHtml(user.company.name)}\n` +
+          `<b>Role:</b> <code>${escapeHtml(user.role)}</code>\n` +
+          `<b>Status:</b> ${escapeHtml(user.status)}\n` +
+          `<b>Telegram:</b> Connected`,
+        {
+          parse_mode: 'HTML',
+          ...buildMainKeyboard(getMiniAppUrl()),
+        }
       )
     } catch (error) {
       console.error('Telegram status error:', error)
       await ctx.reply('Something went wrong. Try again later.')
     }
+  }
+
+  instance.command('status', replyStatus)
+
+  /** Inline button callbacks */
+  instance.action('cb_status', async (ctx) => {
+    await ctx.answerCbQuery().catch(() => {})
+    await replyStatus(ctx)
+  })
+
+  instance.action('cb_help', async (ctx) => {
+    await ctx.answerCbQuery().catch(() => {})
+    await replyHelp(ctx)
   })
 
   /** /unlink — disconnect Telegram */

@@ -34,7 +34,7 @@ export default function RegisterPage() {
     formState: { errors },
   } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
-    defaultValues: { type: 'BUYER', tradeLicenceUrl: '' },
+    defaultValues: { type: 'SUPPLIER', tradeLicenceUrl: '' },
   })
 
   const onSubmit = async (data: z.infer<typeof schema>) => {
@@ -108,8 +108,8 @@ export default function RegisterPage() {
                   {...register('type')}
                   className="flex h-11 w-full rounded-xl border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  <option value="BUYER">Buying company</option>
                   <option value="SUPPLIER">Supplier / manufacturer</option>
+                  <option value="BUYER">Buying company</option>
                 </select>
                 {errors.type && <p className="text-xs text-destructive">{errors.type.message}</p>}
               </div>
