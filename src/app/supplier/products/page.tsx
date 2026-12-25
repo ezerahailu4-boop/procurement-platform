@@ -17,6 +17,7 @@ import {
 import { FileUpload } from '@/components/upload/file-upload'
 import { useToast } from '@/components/ui/toaster'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
+import { NumberTicker } from '@/components/affectui/number-ticker'
 import { formatEtb, deliveryLabel } from '@/lib/stage2-rules'
 import {
   Plus,
@@ -30,6 +31,9 @@ import {
   Store,
   ImagePlus,
   X,
+  Search,
+  ImageOff,
+  CheckCircle2,
 } from 'lucide-react'
 
 interface TierForm {
@@ -88,6 +92,8 @@ export default function SupplierProductsPage() {
   const [dialogOpen, setDialogOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
+  const [search, setSearch] = useState('')
+  const [listFilter, setListFilter] = useState<'ALL' | 'VISIBLE' | 'HIDDEN' | 'EXPIRED'>('ALL')
 
   // Form state
   const [name, setName] = useState('')
@@ -262,30 +268,138 @@ export default function SupplierProductsPage() {
     setTiers((prev) => prev.map((t, i) => (i === idx ? { ...t, ...patch } : t)))
   }
 
+  const totalCount = products.length
+  const visibleCount = products.filter((p) => p.visible).length
+  const hiddenCount = products.filter((p) => !p.visible).length
+  const expiredCount = products.filter((p) => p.priceExpired).length
+
+  const filteredProducts = products.filter((p) => {
+    if (listFilter === 'VISIBLE' && !p.visible) return false
+    if (listFilter === 'HIDDEN' && p.visible) return false
+    if (listFilter === 'EXPIRED' && !p.priceExpired) return false
+    const q = search.trim().toLowerCase()
+    if (q) {
+      const hay = `${p.name} ${p.itemCode || ''} ${p.category.name}`.toLowerCase()
+      if (!hay.includes(q)) return false
+    }
+    return true
+  })
+
   return (
     <div className="space-y-6">
       <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="taf-stripe h-[3px] w-full" aria-hidden />
-        <div className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-              <Store className="h-3 w-3" /> Supplier Catalog Manager
+        <div className="relative p-6 sm:p-7">
+          <div className="absolute inset-0 bg-hero-glow opacity-60 pointer-events-none" />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+                <Store className="h-3 w-3" /> Supplier Catalog Manager
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Product Listings</h1>
+              <p className="text-sm text-muted-foreground">
+                Publish tiered quantity prices, delivery terms, stock status, and up to 5 product images.
+              </p>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Product Listings</h1>
-            <p className="text-sm text-muted-foreground">
-              Publish tiered quantity prices, delivery terms, stock status, and up to 5 product images.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/supplier" className="no-underline hover:no-underline">
-              <Button variant="outline" size="sm">Storefront Profile</Button>
-            </Link>
-            <Button variant="brand" size="sm" onClick={openCreate} className="gap-1.5">
-              <Plus className="h-4 w-4" /> Add Product
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Link href="/supplier" className="no-underline hover:no-underline">
+                <Button variant="outline" size="sm">Storefront Profile</Button>
+              </Link>
+              <Button variant="brand" size="sm" onClick={openCreate} className="gap-1.5">
+                <Plus className="h-4 w-4" /> Add Product
+              </Button>
+            </div>
           </div>
         </div>
       </div>
+
+      {/* KPI Strip */}
+      {!loading && products.length > 0 && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+            <Card>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Total Listings</p>
+                  <p className="font-display text-2xl font-extrabold tabular-nums mt-0.5">
+                    <NumberTicker value={totalCount} duration={700} />
+                  </p>
+                </div>
+                <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                  <Package className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Live to Buyers</p>
+                  <p className="font-display text-2xl font-extrabold tabular-nums mt-0.5 text-success">
+                    <NumberTicker value={visibleCount} duration={700} />
+                  </p>
+                </div>
+                <div className="h-9 w-9 rounded-lg bg-success/12 text-success flex items-center justify-center">
+                  <CheckCircle2 className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Hidden Drafts</p>
+                  <p className="font-display text-2xl font-extrabold tabular-nums mt-0.5">
+                    <NumberTicker value={hiddenCount} duration={700} />
+                  </p>
+                </div>
+                <div className="h-9 w-9 rounded-lg bg-muted text-muted-foreground flex items-center justify-center">
+                  <EyeOff className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+            <Card className={expiredCount > 0 ? 'border-destructive/30' : ''}>
+              <CardContent className="p-4 flex items-center justify-between">
+                <div>
+                  <p className="text-xs text-muted-foreground">Expired Prices</p>
+                  <p className={`font-display text-2xl font-extrabold tabular-nums mt-0.5 ${expiredCount > 0 ? 'text-destructive' : ''}`}>
+                    <NumberTicker value={expiredCount} duration={700} />
+                  </p>
+                </div>
+                <div className={`h-9 w-9 rounded-lg flex items-center justify-center ${expiredCount > 0 ? 'bg-destructive/12 text-destructive' : 'bg-muted text-muted-foreground'}`}>
+                  <AlertTriangle className="h-4 w-4" />
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="h-4 w-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Filter by name, SKU, or category..."
+                className="pl-9 h-9"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {(['ALL', 'VISIBLE', 'HIDDEN', 'EXPIRED'] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setListFilter(f)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    listFilter === f
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-card text-muted-foreground border-border hover:text-foreground'
+                  }`}
+                >
+                  {f === 'ALL' ? 'All' : f === 'VISIBLE' ? 'Visible' : f === 'HIDDEN' ? 'Hidden' : 'Expired'}
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       {loading ? (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -313,34 +427,49 @@ export default function SupplierProductsPage() {
             </Button>
           </CardContent>
         </Card>
+      ) : filteredProducts.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center space-y-2">
+            <p className="text-sm font-medium">No listings match your current filter.</p>
+            <Button variant="outline" size="sm" onClick={() => { setSearch(''); setListFilter('ALL') }}>
+              Clear filters
+            </Button>
+          </CardContent>
+        </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {products.map((p) => (
-            <Card key={p.id} className={`flex flex-col ${!p.visible ? 'opacity-80 border-dashed' : ''}`}>
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <CardTitle className="text-base truncate">{p.name}</CardTitle>
-                    <CardDescription className="text-xs mt-0.5">
-                      {p.category.name} • {p.unit.name}
-                      {p.itemCode ? ` • ${p.itemCode}` : ''}
-                    </CardDescription>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                      p.visible
-                        ? 'bg-success/12 text-success border-success/25'
-                        : 'bg-muted text-muted-foreground border-border'
-                    }`}
-                  >
-                    {p.visible ? 'Visible' : 'Hidden'}
-                  </span>
-                </div>
-                {p.priceExpired && (
-                  <div className="inline-flex w-fit items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive mt-1.5">
-                    <AlertTriangle className="h-3 w-3" /> Price validity expired
-                  </div>
+          {filteredProducts.map((p) => (
+            <Card key={p.id} className={`overflow-hidden flex flex-col taf-card-hover hover:border-primary/35 ${!p.visible ? 'opacity-85 border-dashed' : ''}`}>
+              <div className="relative h-36 bg-muted/40 border-b flex items-center justify-center overflow-hidden">
+                {p.images[0]?.file ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.images[0].file} alt={p.name} className="h-full w-full object-cover" />
+                ) : (
+                  <ImageOff className="h-7 w-7 text-muted-foreground opacity-40" />
                 )}
+                <span
+                  className={`absolute top-2.5 right-2.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm bg-background/90 ${
+                    p.visible
+                      ? 'text-success border-success/30'
+                      : 'text-muted-foreground border-border'
+                  }`}
+                >
+                  {p.visible ? 'Visible' : 'Hidden'}
+                </span>
+                {p.priceExpired && (
+                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-destructive text-destructive-foreground px-2 py-0.5 text-[10px] font-semibold">
+                    <AlertTriangle className="h-3 w-3" /> Expired
+                  </span>
+                )}
+              </div>
+              <CardHeader className="pb-2.5 pt-4">
+                <div className="min-w-0">
+                  <CardTitle className="text-base truncate">{p.name}</CardTitle>
+                  <CardDescription className="text-xs mt-0.5">
+                    {p.category.name} • {p.unit.name}
+                    {p.itemCode ? ` • ${p.itemCode}` : ''}
+                  </CardDescription>
+                </div>
               </CardHeader>
               <CardContent className="space-y-3 flex-1 flex flex-col">
                 <div className="rounded-lg border bg-muted/30 p-3 space-y-1.5 text-xs">

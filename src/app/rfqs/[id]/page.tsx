@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
+import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
 import { useToast } from '@/components/ui/toaster'
 import {
   RFQ_STATUS_BADGE,
@@ -420,6 +421,49 @@ function RfqDetailInner() {
 
           <h1 className="text-2xl font-bold tracking-tight">{rfq.title}</h1>
 
+          {/* Visual Lifecycle Stepper */}
+          {!['CANCELLED', 'REJECTED'].includes(rfq.status) && (() => {
+            const steps = [
+              { key: 'DRAFT', label: 'Draft' },
+              { key: 'WAITING_SIGNATURE', label: 'Signing' },
+              { key: 'OPEN', label: 'Open for Quotes' },
+              { key: 'EVALUATING', label: rfq.status === 'NO_QUOTES' ? 'No Quotes' : 'Closed' },
+            ]
+            const activeIdx =
+              rfq.status === 'DRAFT' ? 0
+                : rfq.status === 'WAITING_SIGNATURE' ? 1
+                  : rfq.status === 'OPEN' ? 2
+                    : 3
+            return (
+              <div className="grid grid-cols-4 gap-2 pt-1">
+                {steps.map((st, idx) => {
+                  const done = idx < activeIdx
+                  const current = idx === activeIdx
+                  return (
+                    <div key={st.key} className="space-y-1.5">
+                      <div
+                        className={`h-1.5 rounded-full transition-colors ${
+                          done ? 'bg-success' : current ? 'bg-primary' : 'bg-muted'
+                        }`}
+                      />
+                      <p
+                        className={`text-[11px] truncate ${
+                          current
+                            ? 'font-semibold text-primary'
+                            : done
+                              ? 'font-medium text-success'
+                              : 'text-muted-foreground'
+                        }`}
+                      >
+                        {idx + 1}. {st.label}
+                      </p>
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })()}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
             <div className="rounded-lg border bg-muted/25 p-3 space-y-0.5">
               <p className="text-muted-foreground">Buyer Company</p>
@@ -751,30 +795,32 @@ function RfqDetailInner() {
 
             {/* Live totals summary */}
             {quotePreview && (
-              <div className="rounded-xl border bg-muted/30 p-4 space-y-1.5 text-sm tabular-nums">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">Subtotal (items)</span>
-                  <span>ETB {formatEtb(quotePreview.subtotal)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">VAT ({vatType === 'EXCLUDED' ? `${rfq.vatRate}%` : vatType.toLowerCase()})</span>
-                  <span>ETB {formatEtb(quotePreview.vatTotal)}</span>
-                </div>
-                {rfq.deliveryNeeded && (
+              <BorderBeamFrame colorVariant="sunset" borderRadius={12} duration={9} strength={0.5}>
+                <div className="rounded-xl bg-muted/40 p-4 space-y-1.5 text-sm tabular-nums">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Delivery (separate line)</span>
-                    {deliveryType === 'FREE' ? (
-                      <span className="font-bold text-success">Free delivery</span>
-                    ) : (
-                      <span>ETB {formatEtb(quotePreview.deliveryFee)}</span>
-                    )}
+                    <span className="text-muted-foreground">Subtotal (items)</span>
+                    <span>ETB {formatEtb(quotePreview.subtotal)}</span>
                   </div>
-                )}
-                <div className="flex justify-between pt-2 border-t text-base font-extrabold">
-                  <span>Grand Total</span>
-                  <span className="text-primary">ETB {formatEtb(quotePreview.total)}</span>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">VAT ({vatType === 'EXCLUDED' ? `${rfq.vatRate}%` : vatType.toLowerCase()})</span>
+                    <span>ETB {formatEtb(quotePreview.vatTotal)}</span>
+                  </div>
+                  {rfq.deliveryNeeded && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Delivery (separate line)</span>
+                      {deliveryType === 'FREE' ? (
+                        <span className="font-bold text-success">Free delivery</span>
+                      ) : (
+                        <span>ETB {formatEtb(quotePreview.deliveryFee)}</span>
+                      )}
+                    </div>
+                  )}
+                  <div className="flex justify-between pt-2 border-t text-base font-extrabold">
+                    <span>Grand Total</span>
+                    <span className="text-primary">ETB {formatEtb(quotePreview.total)}</span>
+                  </div>
                 </div>
-              </div>
+              </BorderBeamFrame>
             )}
 
             {/* Submit / Draft / Withdraw controls */}

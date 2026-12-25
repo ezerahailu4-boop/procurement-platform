@@ -19,6 +19,8 @@ import {
   ArrowUpRight,
   Clock,
   Lock,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 
 interface PendingRfq {
@@ -33,6 +35,7 @@ interface PendingRfq {
   alreadySignedByMe: boolean
   updatedAt: string
   itemsCount: number
+  items?: { id: string; description: string; quantity: number; unit: { name: string } }[]
   category: { id: string; name: string }
   creator: { id: string; fullName: string }
 }
@@ -54,6 +57,7 @@ export default function SignQueuePage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [results, setResults] = useState<BatchResult[] | null>(null)
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
 
   const loadQueue = async () => {
     setLoading(true)
@@ -255,6 +259,30 @@ export default function SignQueuePage() {
                             <Clock className="h-3 w-3" /> {formatAddisDateTime(r.deadline)} EAT
                           </span>
                         </p>
+                        {r.items && r.items.length > 0 && (
+                          <div className="pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setExpanded((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
+                              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                            >
+                              {expanded[r.id] ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+                              {expanded[r.id] ? 'Hide items' : `Preview ${r.items.length} item(s)`}
+                            </button>
+                            {expanded[r.id] && (
+                              <div className="mt-1.5 rounded-lg border bg-muted/30 px-3 py-2 space-y-1 text-xs">
+                                {r.items.map((it) => (
+                                  <div key={it.id} className="flex items-center justify-between gap-2">
+                                    <span className="truncate">{it.description}</span>
+                                    <span className="shrink-0 font-semibold tabular-nums text-muted-foreground">
+                                      {it.quantity} {it.unit.name}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <Link href={`/rfqs/${r.id}`} className="no-underline hover:no-underline shrink-0">
                         <Button variant="ghost" size="sm" className="h-8 gap-1 text-xs">
@@ -282,8 +310,20 @@ export default function SignQueuePage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">6-Digit Signing PIN</Label>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label className="text-xs">6-Digit Signing PIN</Label>
+                    <div className="flex gap-1" aria-hidden>
+                      {[0, 1, 2, 3, 4, 5].map((i) => (
+                        <span
+                          key={i}
+                          className={`h-2 w-2 rounded-full transition-colors ${
+                            i < pin.length ? 'bg-primary' : 'bg-muted-foreground/30'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                  </div>
                   <Input
                     type="password"
                     inputMode="numeric"

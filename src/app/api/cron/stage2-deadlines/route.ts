@@ -109,7 +109,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // 4. 30-day trade licence expiry warnings
+  // 4. 30-day trade licence expiry warnings (deduplicated: max once per 7 days per company)
+  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
   const activeCompanies = await prisma.company.findMany({
     where: { status: 'ACTIVE', tradeLicenceExpiry: { not: null } },
     select: { id: true, name: true, tradeLicenceExpiry: true },
@@ -117,6 +118,16 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   for (const c of activeCompanies) {
     if (isLicenceExpiringSoon(c.tradeLicenceExpiry, 30, now)) {
+      const recentWarning = await prisma.notification.findFirst({
+        where: {
+          companyId: c.id,
+          title: 'Trade Licence Expiring Soon',
+          createdAt: { gte: sevenDaysAgo },
+        },
+        select: { id: true },
+      })
+      if (recentWarning) continue
+
       const daysLeft = Math.ceil((c.tradeLicenceExpiry!.getTime() - now.getTime()) / (24 * 60 * 60 * 1000))
       await notifyCompanyAdmins({
         companyId: c.id,

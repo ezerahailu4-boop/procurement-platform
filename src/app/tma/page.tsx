@@ -43,6 +43,10 @@ import {
   ClipboardPaste,
   ArrowRight,
   Lock,
+  Package,
+  ClipboardList,
+  FileText,
+  PenLine,
 } from 'lucide-react'
 
 interface PlatformUser {
@@ -704,6 +708,32 @@ export default function TMAPage() {
                   title="Dashboard"
                   desc="Overview & company status"
                   onClick={() => navigate('/dashboard')}
+                />
+                <WorkspaceRow
+                  icon={Package}
+                  title={company?.type === 'SUPPLIER' ? 'My Products' : 'Products'}
+                  desc={company?.type === 'SUPPLIER' ? 'Manage tiered listings & images' : 'Search supplier catalog & pricing'}
+                  onClick={() => navigate(company?.type === 'SUPPLIER' ? '/supplier/products' : '/products')}
+                />
+                <WorkspaceRow
+                  icon={ClipboardList}
+                  title="RFQs"
+                  desc={company?.type === 'SUPPLIER' ? 'View invited requests for quote' : 'Create & manage sealed RFQs'}
+                  onClick={() => navigate('/rfqs')}
+                />
+                {company?.type !== 'SUPPLIER' && (
+                  <WorkspaceRow
+                    icon={PenLine}
+                    title="RFQ Sign Queue"
+                    desc="Opens secure web PIN signing"
+                    onClick={() => openExternal('/rfqs/sign')}
+                  />
+                )}
+                <WorkspaceRow
+                  icon={FileText}
+                  title="Quotations"
+                  desc={company?.type === 'SUPPLIER' ? 'Your drafts & submitted proformas' : 'Sealed vault & closed RFQ counts'}
+                  onClick={() => navigate('/quotations')}
                 />
                 <WorkspaceRow
                   icon={Users}
