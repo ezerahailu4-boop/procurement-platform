@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toaster'
 import { TafLogo } from '@/components/ui/taf-logo'
-import { ArrowRight, Loader2, ArrowLeft, Smartphone, KeyRound, CheckCircle2 } from 'lucide-react'
+import { ArrowRight, Loader2, ArrowLeft, Mail, KeyRound, CheckCircle2 } from 'lucide-react'
 
 export default function ForgotPasswordPage() {
   const router = useRouter()
@@ -17,7 +17,7 @@ export default function ForgotPasswordPage() {
   const [step, setStep] = useState<'request' | 'verify'>('request')
   const [identifier, setIdentifier] = useState('')
   const [maskedPhone, setMaskedPhone] = useState('')
-  const [channel, setChannel] = useState('SMS')
+  const [channel, setChannel] = useState('Email')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
@@ -50,7 +50,7 @@ export default function ForgotPasswordPage() {
         setCooldown(60)
         toast({
           title: 'Reset code sent',
-          description: data.message || 'Check your phone for the 6-digit SMS code.',
+          description: data.message || 'Check your email for the 6-digit reset code.',
           variant: 'success',
         })
       } else {
@@ -129,29 +129,29 @@ export default function ForgotPasswordPage() {
               <>
                 <div className="space-y-1.5">
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
-                    <Smartphone className="h-3.5 w-3.5" />
-                    SMS Verification
+                    <Mail className="h-3.5 w-3.5" />
+                    Secure Verification
                   </div>
                   <h1 className="font-display text-2xl font-bold tracking-tight">Forgot password</h1>
                   <p className="text-sm text-muted-foreground leading-relaxed">
-                    Enter your registered phone number or work email and we&apos;ll text you a 6-digit reset code.
+                    Enter your work email or phone number and we&apos;ll send you a 6-digit reset code.
                   </p>
                 </div>
 
                 <form onSubmit={sendCode} className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="identifier">Phone number or email</Label>
+                    <Label htmlFor="identifier">Work email or phone number</Label>
                     <Input
                       id="identifier"
                       type="text"
-                      placeholder="+251 911 000 000 or name@company.com"
+                      placeholder="name@company.com or +251 911 000 000"
                       className="h-11"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                     />
                     <p className="text-[11px] text-muted-foreground">
-                      Ethiopian numbers like <code className="rounded bg-muted px-1 font-mono">09...</code> or <code className="rounded bg-muted px-1 font-mono">+2519...</code> work automatically.
+                      Delivered via Email (and Telegram if linked).
                     </p>
                   </div>
                   <Button
@@ -163,11 +163,11 @@ export default function ForgotPasswordPage() {
                     {submitting ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" />
-                        Sending SMS code...
+                        Sending reset code...
                       </>
                     ) : (
                       <>
-                        Send SMS code
+                        Send reset code
                         <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                       </>
                     )}
@@ -195,7 +195,7 @@ export default function ForgotPasswordPage() {
                   <div className="space-y-1.5">
                     <Label htmlFor="otp-code" className="inline-flex items-center gap-1.5">
                       <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-                      6-digit SMS code
+                      6-digit reset code
                     </Label>
                     <Input
                       id="otp-code"
@@ -273,7 +273,7 @@ export default function ForgotPasswordPage() {
                     onClick={() => sendCode()}
                     className="font-semibold text-primary disabled:text-muted-foreground disabled:cursor-not-allowed tabular-nums"
                   >
-                    {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend SMS'}
+                    {cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend code'}
                   </button>
                 </div>
               </div>

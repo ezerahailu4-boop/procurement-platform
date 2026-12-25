@@ -159,31 +159,46 @@ export async function sendPasswordResetEmail({
   to,
   fullName,
   resetUrl,
+  otpCode,
 }: {
   to: string
   fullName: string
   resetUrl: string
+  otpCode?: string
 }): Promise<void> {
   const safeName = escapeHtml(fullName)
   const safeUrl = escapeHtml(resetUrl)
+  const safeOtp = otpCode ? escapeHtml(otpCode) : ''
 
   await sendEmail({
     to,
-    subject: 'Reset your TAF Procurement password',
+    subject: otpCode
+      ? `${otpCode} is your TAF Procurement reset code`
+      : 'Reset your TAF Procurement password',
     html: wrapEmailLayout(
       'Reset your password',
       `
       <p>Hi ${safeName},</p>
-      <p>We received a request to reset your password. Click below to choose a new password:</p>
-      <p style="margin:22px 0;">
+      ${
+        safeOtp
+          ? `<p>Enter this 6-digit code to reset your password (expires in <strong>10 minutes</strong>):</p>
+             <p style="margin:18px 0;font-size:28px;font-weight:800;letter-spacing:0.35em;font-family:monospace;background:#faf8f4;border:1px solid #e4ded5;padding:16px;border-radius:10px;text-align:center;color:#221b17;">
+               ${safeOtp}
+             </p>
+             <p style="font-size:13px;color:#5a4d45;">Or click the button below to open the reset page directly (valid 1 hour):</p>`
+          : `<p>We received a request to reset your password. Click below to choose a new password:</p>`
+      }
+      <p style="margin:20px 0;">
         <a href="${safeUrl}" style="background:#e65a0e;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;display:inline-block;">
           Reset Password
         </a>
       </p>
-      <p style="font-size:12px;color:#7a6f66;">This link expires in 1 hour and can only be used once. If you didn't request this, you can safely ignore this email.</p>
+      <p style="font-size:12px;color:#7a6f66;">If you didn't request this, you can safely ignore this email.</p>
       `
     ),
-    text: `Hi ${fullName}, reset your TAF Procurement password here (valid 1 hour): ${resetUrl}. If you didn't request this, ignore this email.`,
+    text: otpCode
+      ? `Hi ${fullName}, your 6-digit TAF Procurement reset code is ${otpCode} (expires in 10 minutes). Or reset via link: ${resetUrl}`
+      : `Hi ${fullName}, reset your TAF Procurement password here (valid 1 hour): ${resetUrl}. If you didn't request this, ignore this email.`,
   })
 }
 

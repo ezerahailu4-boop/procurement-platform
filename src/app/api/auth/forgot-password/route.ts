@@ -121,13 +121,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
     }
 
-    // 3. Also send reset link via Email if SMTP/Resend is configured
-    if (!sentSms && isEmailConfigured()) {
+    // 3. Send 6-digit OTP + clickable reset link via Email (Gmail SMTP / Resend)
+    if (isEmailConfigured()) {
       try {
         await sendPasswordResetEmail({
           to: user.email,
           fullName: user.fullName,
           resetUrl,
+          otpCode,
         })
         sentEmail = true
         channels.push('Email')
@@ -137,21 +138,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     if (!sentSms && !sentTelegram && !sentEmail) {
-      const missingPhone = !user.phone
       return NextResponse.json(
         {
-          error: missingPhone
-            ? 'No phone number is saved on this account for SMS reset. Ask your admin to update your phone number.'
-            : 'SMS delivery is not configured on the server yet. Set AFROMESSAGE_API_KEY (Ethiopia) or TWILIO_ACCOUNT_SID/TWILIO_AUTH_TOKEN/TWILIO_FROM_NUMBER in Vercel.',
+          error:
+            'Could not send reset code. Make sure EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, and EMAIL_FROM are set in Vercel Production env vars and redeployed.',
         },
-        { status: missingPhone ? 400 : 503 }
+        { status: 503 }
       )
     }
 
     return NextResponse.json({
       sent: true,
       channel: channels.join(' & '),
-      maskedPhone: user.phone ? maskPhone(user.phone) : undefined,
+      maskedPhone: sentSms && user.phone ? maskPhone(user.phone) : undefined,
       message: `A 6-digit reset code has been sent via ${channels.join(' & ')}.`,
     })
   } catch (error) {
