@@ -340,12 +340,12 @@ export default function SupplierPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="hidden sm:block text-right pr-2 border-r border-border/80">
+            <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+              <div className="sm:text-right sm:pr-2 sm:border-r sm:border-border/80">
                 <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                   Readiness
                 </p>
-                <p className="font-display text-xl font-extrabold text-primary tabular-nums leading-tight">
+                <p className="font-display text-lg sm:text-xl font-extrabold text-primary tabular-nums leading-tight">
                   <NumberTicker value={completionPct} duration={700} />%
                 </p>
               </div>
@@ -517,7 +517,7 @@ export default function SupplierPage() {
             </CardHeader>
             <CardContent className="space-y-6">
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label>Proforma invoice prefix</Label>
                   <span className="text-xs text-muted-foreground">
                     Sample:{' '}

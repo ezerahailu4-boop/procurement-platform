@@ -412,7 +412,7 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 rounded-xl border bg-background">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border bg-background">
                 <div>
                   <h3 className="font-medium">{user?.fullName}</h3>
                   <p className="text-sm text-muted-foreground">

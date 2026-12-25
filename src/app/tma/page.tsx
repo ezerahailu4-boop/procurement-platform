@@ -862,11 +862,11 @@ export default function TMAPage() {
 
 function FeatureTile({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-3 text-center space-y-1.5 shadow-sm taf-card-hover">
+    <div className="rounded-xl border border-border bg-card p-2.5 sm:p-3 text-center space-y-1.5 shadow-sm taf-card-hover">
       <div className="mx-auto h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
         <Icon className="h-4 w-4" />
       </div>
-      <p className="text-[11px] font-semibold leading-tight">{label}</p>
+      <p className="text-[10px] sm:text-[11px] font-semibold leading-tight">{label}</p>
     </div>
   )
 }

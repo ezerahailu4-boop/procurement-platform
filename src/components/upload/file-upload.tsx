@@ -216,7 +216,7 @@ export function FileUpload({
           {files.map((f, i) => (
             <div
               key={`${f.file.name}-${i}`}
-              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border ${
+              className={`flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 px-3.5 py-2.5 rounded-xl border ${
                 f.status === 'success'
                   ? 'border-success/30 bg-success/10'
                   : f.status === 'error'

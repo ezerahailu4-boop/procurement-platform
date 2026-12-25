@@ -258,7 +258,7 @@ function ItemRow({
   onEdit: () => void
 }) {
   return (
-    <div className="flex items-center justify-between gap-3 rounded-xl border bg-background px-3.5 py-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 rounded-xl border bg-background px-3.5 py-2.5">
       <div className="flex items-center gap-2.5 min-w-0">
         <span className={`h-2 w-2 rounded-full shrink-0 ${item.active ? 'bg-success' : 'bg-muted-foreground/40'}`} />
         <span className={`text-sm font-medium truncate ${!item.active ? 'text-muted-foreground line-through' : ''}`}>

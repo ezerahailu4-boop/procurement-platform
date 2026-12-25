@@ -31,9 +31,9 @@ export default function HomePage() {
 
       {/* Clean Sticky Header — true 3-column centered nav + live scroll progress */}
       <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
-        <div className="container mx-auto grid h-16 max-w-6xl grid-cols-[auto_1fr_auto] items-center gap-4 px-4">
-          <Link href="/" className="no-underline hover:no-underline justify-self-start">
-            <TafLogo size={34} showWordmark subtitle="B2B Trade Platform" />
+        <div className="container mx-auto grid h-16 max-w-6xl grid-cols-[auto_1fr_auto] items-center gap-2 sm:gap-4 px-3 sm:px-4">
+          <Link href="/" className="no-underline hover:no-underline justify-self-start min-w-0">
+            <TafLogo size={32} showWordmark subtitle="B2B Trade Platform" className="[&>span:last-child>span:last-child]:hidden sm:[&>span:last-child>span:last-child]:block" />
           </Link>
 
           <nav className="hidden md:flex items-center justify-center gap-7 text-sm font-medium text-muted-foreground">
@@ -48,16 +48,17 @@ export default function HomePage() {
             </a>
           </nav>
 
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
             <ThemeToggle />
-            <Link href="/auth/login" className="text-foreground no-underline hover:no-underline">
+            <Link href="/auth/login" className="hidden sm:inline-flex text-foreground no-underline hover:no-underline">
               <Button variant="ghost" size="sm" className="font-medium text-foreground">
                 Sign in
               </Button>
             </Link>
             <Link href="/auth/register" className="no-underline hover:no-underline">
-              <Button variant="brand" size="sm" className="group gap-1.5 font-semibold">
-                Get started
+              <Button variant="brand" size="sm" className="group gap-1.5 font-semibold px-3 sm:px-3.5">
+                <span className="sm:hidden">Start</span>
+                <span className="hidden sm:inline">Get started</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
               </Button>
             </Link>
@@ -79,7 +80,7 @@ export default function HomePage() {
                   Verified B2B Procurement
                 </div>
 
-                <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-extrabold tracking-[-0.03em] leading-[1.06] text-foreground">
+                <h1 className="text-[32px] sm:text-5xl lg:text-[54px] font-extrabold tracking-[-0.03em] leading-[1.08] text-foreground">
                   <span className="taf-mask-line">
                     <span style={{ animationDelay: '60ms' }}>Procurement built</span>
                   </span>
@@ -173,12 +174,12 @@ export default function HomePage() {
                           ].map((item) => (
                             <div
                               key={item.role}
-                              className={`rounded-lg border border-border/80 bg-muted/40 px-3 py-2.5 transition-colors ${item.cls}`}
+                              className={`rounded-lg border border-border/80 bg-muted/40 px-2 py-2 sm:px-3 sm:py-2.5 transition-colors ${item.cls}`}
                             >
-                              <span className="block text-[10px] font-bold text-primary tabular-nums">
+                              <span className="block text-[9px] sm:text-[10px] font-bold text-primary tabular-nums">
                                 STEP 0{item.step}
                               </span>
-                              <span className="block text-xs font-semibold text-foreground mt-0.5">
+                              <span className="block text-[11px] sm:text-xs font-semibold text-foreground mt-0.5 truncate">
                                 {item.role}
                               </span>
                             </div>

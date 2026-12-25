@@ -87,8 +87,8 @@ export default function RegisterPage() {
           <Link href="/" className="no-underline hover:no-underline">
             <TafLogo size={34} showWordmark />
           </Link>
-          <p className="text-sm text-muted-foreground">
-            Already registered?{' '}
+          <p className="text-sm text-muted-foreground shrink-0">
+            <span className="hidden sm:inline">Already registered? </span>
             <Link href="/auth/login" className="font-semibold text-primary">
               Sign in
             </Link>
