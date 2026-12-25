@@ -6,6 +6,7 @@ import { Reveal } from '@/components/ui/reveal'
 import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { SpotlightCard } from '@/components/ui/spotlight-card'
 import { TiltCard } from '@/components/ui/tilt-card'
+import { TafThreeDPaper } from '@/components/ui/taf-three-d-paper'
 import { TrustMarquee } from '@/components/ui/trust-marquee'
 import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
 import { TextReveal } from '@/components/affectui/text-reveal'
@@ -139,8 +140,10 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Right Interactive 3D-Tilt Workspace Ledger Card with Libraries.dev BorderBeam */}
+              {/* Right Interactive 3D Paper Workspace Certificate (ThreeDPaper GLSL + HTML fallback) */}
               <div className="lg:col-span-5 taf-enter-card taf-delay-2">
+                <TafThreeDPaper
+                  fallback={
                 <TiltCard maxTilt={3.2}>
                   <BorderBeamFrame colorVariant="sunset" size="md" duration={6.5} strength={0.9}>
                   <div className="rounded-xl border border-border bg-card shadow-xl shadow-stone-900/8 dark:shadow-black/40 overflow-hidden">
@@ -250,6 +253,8 @@ export default function HomePage() {
                   </div>
                   </BorderBeamFrame>
                 </TiltCard>
+                  }
+                />
               </div>
             </div>
           </div>
