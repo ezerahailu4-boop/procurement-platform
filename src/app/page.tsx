@@ -57,7 +57,7 @@ export default function HomePage() {
               </Button>
             </Link>
             <Link href="/auth/register" className="no-underline hover:no-underline">
-              <Button variant="brand" size="sm" className="group gap-1.5 font-semibold px-3 sm:px-3.5">
+              <Button variant="brand" size="sm" className="group taf-btn-sheen gap-1.5 font-semibold px-3 sm:px-3.5">
                 <span className="sm:hidden">Start</span>
                 <span className="hidden sm:inline">Get started</span>
                 <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
@@ -71,6 +71,7 @@ export default function HomePage() {
       <main className="flex-1">
         {/* Editorial Asymmetric Hero */}
         <section className="relative border-b border-border/80 overflow-hidden">
+          <div className="absolute inset-0 bg-hero-glow pointer-events-none" aria-hidden />
           <div className="absolute inset-0 bg-grid-pattern opacity-45 [mask-image:linear-gradient(to_bottom,black_30%,transparent_100%)] pointer-events-none" />
           <div className="relative container mx-auto max-w-6xl px-4 py-16 sm:py-20 lg:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 items-center gap-12 lg:gap-10">
@@ -102,7 +103,7 @@ export default function HomePage() {
                     <Button
                       variant="brand"
                       size="lg"
-                      className="group w-full sm:w-auto h-12 px-7 gap-2 font-semibold"
+                      className="group taf-btn-sheen w-full sm:w-auto h-12 px-7 gap-2 font-semibold"
                     >
                       Register Your Company
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
@@ -429,7 +430,7 @@ export default function HomePage() {
                   >
                     <Button
                       size="lg"
-                      className="group w-full sm:w-auto h-12 px-6 bg-white text-stone-900 hover:bg-stone-100 font-semibold gap-2"
+                      className="group taf-btn-sheen w-full sm:w-auto h-12 px-6 bg-white text-stone-900 hover:bg-stone-100 font-semibold gap-2"
                     >
                       <Send className="h-4 w-4 text-primary transition-transform group-hover:translate-x-0.5" />
                       Launch @tafprocurementbot
@@ -503,8 +504,8 @@ function FeatureCard({
 
 function StepColumn({ step, title, desc }: { step: string; title: string; desc: string }) {
   return (
-    <div className="border-t-2 border-foreground/15 pt-5 transition-colors hover:border-primary/60">
-      <span className="font-display text-3xl font-extrabold tracking-tight text-primary tabular-nums">
+    <div className="group border-t-2 border-foreground/15 pt-5 transition-colors duration-300 hover:border-primary/60">
+      <span className="step-index inline-block font-display text-3xl font-extrabold tracking-tight text-primary tabular-nums">
         {step}
       </span>
       <h3 className="font-bold text-lg tracking-tight mt-3">{title}</h3>

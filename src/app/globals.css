@@ -369,6 +369,20 @@
   transform: translateX(120%) skewX(-18deg);
 }
 
+.taf-btn-sheen:focus-visible::after {
+  transform: translateX(120%) skewX(-18deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-index {
+    transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group:hover .step-index {
+    transform: translateY(-3px);
+  }
+}
+
 /* Sweeping orange rail across the approval chain header */
 @keyframes taf-rail-sweep {
   0% {
@@ -535,6 +549,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
   .ui-overlay,
   .ui-dialog-content,
   .ui-popover-content,
@@ -554,6 +572,16 @@
     transform: none !important;
   }
   .taf-card-hover:hover {
+    transform: none !important;
+  }
+
+  .step-index {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .taf-btn-sheen::after {
+    transition: none !important;
     transform: none !important;
   }
 }
