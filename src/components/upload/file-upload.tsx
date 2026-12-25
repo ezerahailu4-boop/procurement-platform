@@ -118,8 +118,19 @@ export function FileUpload({
       })
 
       if (!res.ok) {
-        const err = await res.json()
-        throw new Error(err.error || 'Upload failed')
+        let message = 'Upload failed. Please try again.'
+        if (res.status === 413) {
+          message = 'File is too large for upload (keep under 4 MB).'
+        } else {
+          const text = await res.text()
+          try {
+            const parsed = JSON.parse(text)
+            if (parsed?.error) message = parsed.error
+          } catch {
+            // Non-JSON error response
+          }
+        }
+        throw new Error(message)
       }
 
       const result = await res.json()
@@ -251,7 +262,11 @@ export function FileUpload({
                 </div>
               ) : f.status === 'success' ? (
                 <div className="flex items-center gap-2 shrink-0">
-                  <CheckCircle2 className="h-4 w-4 text-success" />
+                  <span className="t-success-check text-success" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 13l4 4L19 7" />
+                    </svg>
+                  </span>
                   <button
                     type="button"
                     onClick={() => removeFile(i)}

@@ -1,13 +1,9 @@
 import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { writeFile, mkdir } from 'fs/promises'
-import { existsSync } from 'fs'
-import { resolve, sep } from 'path'
 import { getSessionUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
-const UPLOAD_DIR = resolve(process.cwd(), 'public', 'uploads')
-const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB
+const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB (Vercel request cap is ~4.5 MB)
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024 // 2 MB
 
 const ALLOWED_FOLDERS = new Set([
@@ -54,8 +50,9 @@ function detectMimeFromBytes(buf: Buffer): string | null {
 }
 
 /**
- * NOTE: Local disk storage is for development only.
- * For persistent production storage on Vercel, swap to private object storage (S3, R2, or Vercel Blob).
+ * Persistent private file upload endpoint backed by PostgreSQL (`uploaded_files`).
+ * Works identically in local development and Vercel serverless (no read-only disk errors).
+ * All files are served through the authenticated & audit-logged `/api/files/[...path]` endpoint.
  */
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
@@ -90,12 +87,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'No file provided' }, { status: 400 })
     }
 
-    const maxSize = type === 'image' || requestedFolder === 'signatures' || requestedFolder === 'stamps'
-      ? MAX_IMAGE_SIZE
-      : MAX_FILE_SIZE
-    const allowedTypes = type === 'image' || requestedFolder === 'signatures' || requestedFolder === 'stamps'
-      ? ALLOWED_IMAGE_TYPES
-      : ALLOWED_DOCUMENT_TYPES
+    const isImage =
+      type === 'image' || requestedFolder === 'signatures' || requestedFolder === 'stamps'
+    const maxSize = isImage ? MAX_IMAGE_SIZE : MAX_FILE_SIZE
+    const allowedTypes = isImage ? ALLOWED_IMAGE_TYPES : ALLOWED_DOCUMENT_TYPES
 
     if (file.size === 0 || file.size > maxSize) {
       return NextResponse.json(
@@ -104,9 +99,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
-    if (!allowedTypes.has(file.type)) {
+    if (file.type && !allowedTypes.has(file.type)) {
       return NextResponse.json(
-        { error: `Invalid file type. Allowed: ${Array.from(allowedTypes).join(', ')}` },
+        { error: `Invalid file type. Allowed: PDF, JPG, PNG` },
         { status: 400 }
       )
     }
@@ -122,38 +117,31 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     const ext = EXT_BY_MIME[detectedMime]
     const filename = `${Date.now()}_${crypto.randomBytes(12).toString('hex')}${ext}`
+    const safeOriginalName = file.name.replace(/[^\w.\- ]+/g, '_').slice(0, 180) || `file${ext}`
 
-    const uploadFolder = resolve(UPLOAD_DIR, requestedFolder)
-    if (!uploadFolder.startsWith(UPLOAD_DIR + sep)) {
-      return NextResponse.json({ error: 'Invalid upload path' }, { status: 400 })
-    }
+    await prisma.uploadedFile.create({
+      data: {
+        folder: requestedFolder,
+        filename,
+        originalName: safeOriginalName,
+        mimeType: detectedMime,
+        size: bufferData.length,
+        data: bufferData,
+      },
+    })
 
-    if (!existsSync(uploadFolder)) {
-      await mkdir(uploadFolder, { recursive: true })
-    }
-
-    const filepath = resolve(uploadFolder, filename)
-    if (!filepath.startsWith(uploadFolder + sep)) {
-      return NextResponse.json({ error: 'Invalid file path' }, { status: 400 })
-    }
-
-    await writeFile(filepath, bufferData)
-
-    // Private company documents are served through the logged /api/files endpoint
-    const url = PRIVATE_DOC_FOLDERS.has(requestedFolder)
-      ? `/api/files/${requestedFolder}/${filename}`
-      : `/uploads/${requestedFolder}/${filename}`
+    const url = `/api/files/${requestedFolder}/${filename}`
 
     return NextResponse.json({
       success: true,
       url,
       filename,
-      originalName: file.name,
-      size: file.size,
+      originalName: safeOriginalName,
+      size: bufferData.length,
       type: detectedMime,
     })
   } catch (error) {
     console.error('Upload error:', error)
-    return NextResponse.json({ error: 'Upload failed. Try again.' }, { status: 500 })
+    return NextResponse.json({ error: 'Upload failed. Please try again.' }, { status: 500 })
   }
 }

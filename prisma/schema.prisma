@@ -205,3 +205,21 @@ model TelegramAttempt {
 
   @@map("telegram_attempts")
 }
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// UPLOADED FILE (persistent private storage in PostgreSQL for Vercel serverless)
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model UploadedFile {
+  id           String   @id @default(cuid())
+  folder       String
+  filename     String   @unique
+  originalName String
+  mimeType     String
+  size         Int
+  data         Bytes
+  createdAt    DateTime @default(now())
+
+  @@map("uploaded_files")
+  @@index([folder])
+  @@index([createdAt])
+}

@@ -4,6 +4,7 @@ import { existsSync } from 'fs'
 import { resolve, sep, extname } from 'path'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
+import { prisma } from '@/lib/prisma'
 
 const UPLOAD_DIR = resolve(process.cwd(), 'public', 'uploads')
 const NON_DOWNLOADABLE_FOLDERS = new Set(['signatures', 'stamps'])
@@ -16,9 +17,10 @@ const CONTENT_TYPES: Record<string, string> = {
 }
 
 /**
- * Private authenticated file viewer for company documents.
+ * Private authenticated file viewer for company documents & assets.
  * - Requires active session (company member or platform admin).
  * - Signature & stamp images are NEVER directly downloadable on their own.
+ * - Reads from PostgreSQL (`uploaded_files`), with local disk fallback for legacy dev files.
  * - Logs every document view/download in activity_logs.
  */
 export async function GET(
@@ -36,7 +38,11 @@ export async function GET(
       return NextResponse.json({ error: 'Invalid file path' }, { status: 400 })
     }
 
-    const folder = segments[0]
+    const [folder, filename] = segments
+    if (!folder || !filename || filename.includes('..') || filename.includes('/') || filename.includes('\\')) {
+      return NextResponse.json({ error: 'Invalid file path' }, { status: 400 })
+    }
+
     if (NON_DOWNLOADABLE_FOLDERS.has(folder)) {
       return NextResponse.json(
         { error: 'Signature and stamp images cannot be downloaded directly.' },
@@ -44,14 +50,30 @@ export async function GET(
       )
     }
 
-    const target = resolve(UPLOAD_DIR, ...segments)
-    if (!target.startsWith(UPLOAD_DIR + sep) || !existsSync(target)) {
-      return NextResponse.json({ error: 'File not found' }, { status: 404 })
+    // 1. Primary: load persistent file from PostgreSQL
+    let body: Buffer | null = null
+    let contentType = 'application/octet-stream'
+
+    const record = await prisma.uploadedFile.findUnique({
+      where: { filename },
+      select: { folder: true, mimeType: true, data: true },
+    })
+
+    if (record && record.folder === folder) {
+      body = Buffer.from(record.data)
+      contentType = record.mimeType
+    } else {
+      // 2. Fallback: legacy local disk file (dev only)
+      const target = resolve(UPLOAD_DIR, ...segments)
+      if (target.startsWith(UPLOAD_DIR + sep) && existsSync(target)) {
+        body = await readFile(target)
+        contentType = CONTENT_TYPES[extname(target).toLowerCase()] || 'application/octet-stream'
+      }
     }
 
-    const data = await readFile(target)
-    const ext = extname(target).toLowerCase()
-    const contentType = CONTENT_TYPES[ext] || 'application/octet-stream'
+    if (!body) {
+      return NextResponse.json({ error: 'File not found' }, { status: 404 })
+    }
 
     // Log every company document download/view
     if (isPlatformAdmin(user) || folder === 'licences' || folder === 'documents') {
@@ -60,17 +82,17 @@ export async function GET(
         userId: user.id,
         action: 'DOCUMENT_DOWNLOADED',
         entity: 'Document',
-        entityId: segments.join('/'),
+        entityId: `${folder}/${filename}`,
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
       })
     }
 
-    return new NextResponse(new Uint8Array(data), {
+    return new NextResponse(new Uint8Array(body), {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Content-Disposition': `inline; filename="${segments[segments.length - 1]}"`,
+        'Content-Disposition': `inline; filename="${filename}"`,
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',
       },
