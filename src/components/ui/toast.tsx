@@ -24,7 +24,7 @@ const ToastViewport = React.forwardRef<
 ToastViewport.displayName = ToastPrimitive.Viewport.displayName
 
 const toastVariants = cva(
-  'ui-toast group pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border p-4 pr-9 shadow-xl shadow-slate-950/10 backdrop-blur-xl transition-all',
+  'ui-toast group pointer-events-auto relative flex w-full items-start gap-3 overflow-hidden rounded-xl border p-4 pr-9 shadow-xl shadow-stone-950/10 backdrop-blur-xl transition-all',
   {
     variants: {
       variant: {

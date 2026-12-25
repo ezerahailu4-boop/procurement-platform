@@ -10,7 +10,8 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useToast } from '@/components/ui/toaster'
-import { ShieldCheck, CheckCircle2, ArrowRight, Loader2, Send } from 'lucide-react'
+import { TafLogo } from '@/components/ui/taf-logo'
+import { CheckCircle2, ArrowRight, Loader2, Send } from 'lucide-react'
 
 const schema = z.object({
   email: z.string().email('Invalid email address'),
@@ -63,52 +64,45 @@ export default function LoginPage() {
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-background">
       {/* Left Brand Panel */}
       <div className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-brand-panel p-12 text-white">
-        <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
-        <div className="absolute -left-24 bottom-0 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl pointer-events-none" />
+        <div className="taf-stripe absolute top-0 left-0 right-0 h-[3px]" aria-hidden />
 
-        <Link href="/" className="relative flex items-center gap-2.5 no-underline hover:no-underline text-white w-fit">
-          <div className="h-9 w-9 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <span className="font-bold text-lg tracking-tight">TAF Procurement</span>
+        <Link href="/" className="relative no-underline hover:no-underline w-fit">
+          <TafLogo size={42} showWordmark subtitle="B2B Trade Platform" inverse />
         </Link>
 
-        <div className="relative max-w-md space-y-6">
-          <h1 className="text-4xl font-extrabold tracking-tight leading-tight">
-            Welcome back to your procurement hub.
+        <div className="relative max-w-md space-y-6 taf-enter">
+          <h1 className="text-4xl font-extrabold tracking-tight leading-tight text-balance">
+            Welcome back to your procurement desk.
           </h1>
-          <p className="text-blue-100 leading-relaxed">
+          <p className="text-stone-300 leading-relaxed text-balance">
             Manage verified company profiles, approve team members, and stay synced with Telegram alerts.
           </p>
-          <div className="space-y-3 text-sm">
+          <div className="space-y-3 text-sm text-stone-200">
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>Multi-tenant security &amp; audit trail</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>Role-based signing permissions with 6-digit PINs</span>
             </div>
             <div className="flex items-center gap-2.5">
-              <Send className="h-4 w-4 text-sky-300" />
+              <Send className="h-4 w-4 text-orange-400 shrink-0" />
               <span>Connected directly to @tafprocurementbot</span>
             </div>
           </div>
         </div>
 
-        <p className="relative text-xs text-blue-200/80">
-          Verified B2B Procurement Platform
+        <p className="relative text-xs text-stone-400">
+          TAF Verified B2B Procurement Platform
         </p>
       </div>
 
       {/* Right Form Panel */}
       <div className="flex flex-col items-center justify-center px-4 py-12 relative">
-        <div className="w-full max-w-[400px] space-y-6">
-          <Link href="/" className="flex lg:hidden items-center justify-center gap-2 no-underline hover:no-underline mb-4">
-            <div className="h-9 w-9 rounded-xl bg-brand-gradient text-white flex items-center justify-center">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <span className="font-bold text-lg tracking-tight text-foreground">TAF Procurement</span>
+        <div className="w-full max-w-[400px] space-y-6 taf-enter taf-delay-1">
+          <Link href="/" className="flex lg:hidden items-center justify-center no-underline hover:no-underline mb-4">
+            <TafLogo size={38} showWordmark subtitle="B2B Trade Platform" />
           </Link>
 
           <div className="space-y-1.5 text-center lg:text-left">

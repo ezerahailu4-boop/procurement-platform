@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import { useSession } from '@/hooks/use-session'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
+import { TafLogo } from '@/components/ui/taf-logo'
+import { ThemeToggle } from '@/components/ui/theme-toggle'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,8 +18,6 @@ import {
 import {
   Menu,
   X,
-  Sun,
-  Moon,
   LayoutDashboard,
   Building2,
   Users,
@@ -69,40 +69,25 @@ export function Navbar() {
     setMobileOpen(false)
   }, [pathname])
 
-  const toggleTheme = () => {
-    const isDark = document.documentElement.classList.contains('dark')
-    const next = isDark ? 'light' : 'dark'
-    document.documentElement.classList.toggle('dark', next === 'dark')
-    try {
-      localStorage.setItem('theme', next)
-    } catch {
-      // Ignore storage errors
-    }
-  }
-
   return (
-    <header className="sticky top-0 z-40 border-b border-border/75 bg-background/85 backdrop-blur-xl">
+    <header className="sticky top-0 z-40 border-b border-border/80 bg-background/90 backdrop-blur-md">
+      <div className="taf-stripe h-[3px] w-full" aria-hidden />
       <div className="container mx-auto flex h-16 max-w-7xl items-center justify-between px-4">
         <div className="flex items-center gap-6">
-          <Link href="/dashboard" className="flex items-center gap-2.5 no-underline hover:no-underline">
-            <div className="h-8 w-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shadow-sm shadow-primary/20">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span className="font-bold text-base tracking-tight text-foreground">
-              TAF Procurement
-            </span>
+          <Link href="/dashboard" className="no-underline hover:no-underline">
+            <TafLogo size={34} showWordmark />
           </Link>
 
-          <nav className="hidden lg:flex items-center gap-0.5 rounded-xl border border-border/60 bg-muted/60 p-1">
+          <nav className="hidden lg:flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-1">
             {navItems.map((item) => {
               const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-all no-underline hover:no-underline inline-flex items-center gap-1.5 ${
+                  className={`rounded-md px-3 py-1.5 text-sm font-medium transition-all no-underline hover:no-underline inline-flex items-center gap-1.5 ${
                     active
-                      ? 'bg-background text-foreground shadow-sm'
+                      ? 'bg-card text-foreground shadow-sm'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -119,15 +104,7 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="h-9 w-9 rounded-xl border border-border/80 bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-            aria-label="Toggle color theme"
-          >
-            <Moon className="h-4 w-4 dark:hidden" />
-            <Sun className="h-4 w-4 hidden dark:block" />
-          </button>
+          <ThemeToggle />
 
           {!isLoading && user ? (
             <DropdownMenu>
@@ -135,9 +112,9 @@ export function Navbar() {
                 <Button
                   variant="outline"
                   size="sm"
-                  className="hidden md:flex items-center gap-2 rounded-xl h-9 pl-1.5 pr-3"
+                  className="hidden md:flex items-center gap-2 rounded-lg h-9 pl-1.5 pr-3 bg-card"
                 >
-                  <span className="h-6 w-6 rounded-lg bg-brand-gradient text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="h-6 w-6 rounded-md bg-brand-gradient text-white text-[10px] font-bold flex items-center justify-center">
                     {getInitials(user.fullName)}
                   </span>
                   <span className="max-w-[140px] truncate text-sm font-medium">
@@ -178,21 +155,21 @@ export function Navbar() {
             </DropdownMenu>
           ) : !isLoading ? (
             <div className="hidden md:flex items-center gap-2">
-              <Link href="/auth/login" className="no-underline hover:no-underline">
-                <Button variant="ghost" size="sm">Sign in</Button>
+              <Link href="/auth/login" className="text-foreground no-underline hover:no-underline">
+                <Button variant="ghost" size="sm" className="text-foreground">Sign in</Button>
               </Link>
               <Link href="/auth/register" className="no-underline hover:no-underline">
                 <Button variant="brand" size="sm">Get started</Button>
               </Link>
             </div>
           ) : (
-            <div className="hidden md:block h-9 w-28 rounded-xl bg-muted animate-pulse" aria-hidden />
+            <div className="hidden md:block h-9 w-28 rounded-lg bg-muted animate-pulse" aria-hidden />
           )}
 
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="lg:hidden h-9 w-9 rounded-xl border border-border/80 bg-background flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+            className="lg:hidden h-9 w-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
             aria-label="Toggle menu"
             aria-expanded={mobileOpen}
           >
@@ -210,7 +187,7 @@ export function Navbar() {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium no-underline hover:no-underline transition-colors ${
+                className={`flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium no-underline hover:no-underline transition-colors ${
                   active
                     ? 'bg-primary/10 text-primary'
                     : 'text-muted-foreground hover:bg-accent hover:text-foreground'
@@ -233,14 +210,14 @@ export function Navbar() {
               <>
                 <Link
                   href="/settings"
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
                 >
                   <Settings className="h-4 w-4" />
                   Settings
                 </Link>
                 <Link
                   href="/telegram-link"
-                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
                 >
                   <Send className="h-4 w-4" />
                   Telegram Linking

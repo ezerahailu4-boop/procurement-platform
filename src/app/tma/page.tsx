@@ -15,6 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { TafLogo } from '@/components/ui/taf-logo'
 import {
   LayoutDashboard,
   Users,
@@ -117,8 +118,8 @@ export default function TMAPage() {
     const isDark = wa.colorScheme === 'dark'
     document.documentElement.classList.toggle('dark', isDark)
     try {
-      wa.setHeaderColor?.(isDark ? '#090d16' : '#f8fafc')
-      wa.setBackgroundColor?.(isDark ? '#090d16' : '#f8fafc')
+      wa.setHeaderColor?.(isDark ? '#15110f' : '#faf8f4')
+      wa.setBackgroundColor?.(isDark ? '#15110f' : '#faf8f4')
     } catch {
       // Ignore on unsupported clients
     }
@@ -300,11 +301,10 @@ export default function TMAPage() {
 
       {/* Sticky Top Header */}
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
+        <div className="taf-stripe h-[3px] w-full" aria-hidden />
         <div className="flex h-14 items-center justify-between px-4 max-w-lg mx-auto w-full">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shadow-sm shrink-0">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
+            <TafLogo size={32} />
             <div className="min-w-0">
               <p className="text-sm font-bold leading-tight truncate">
                 {company?.name || 'TAF Procurement'}
@@ -349,7 +349,7 @@ export default function TMAPage() {
           <div className="space-y-4">
             {/* Hero Banner */}
             <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-md">
-              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
+              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-orange-500/20 blur-2xl pointer-events-none" />
               <div className="relative">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium mb-3">
                   <Send className="h-3 w-3" />
@@ -360,7 +360,7 @@ export default function TMAPage() {
                     ? `Welcome, ${tgUser.first_name}`
                     : 'TAF Procurement'}
                 </h1>
-                <p className="text-sm text-blue-100 mt-1">
+                <p className="text-sm text-stone-300 mt-1">
                   Manage verified companies, team roles, and live procurement activity right from Telegram.
                 </p>
               </div>
@@ -563,14 +563,14 @@ export default function TMAPage() {
           <div className="space-y-4">
             {/* Greeting & Status Banner */}
             <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-md">
-              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
+              <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-orange-500/20 blur-2xl pointer-events-none" />
               <div className="relative flex items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs text-blue-100">Welcome back</p>
+                  <p className="text-xs text-stone-300">Welcome back</p>
                   <h1 className="text-xl font-bold tracking-tight mt-0.5">
                     {platformUser.fullName}
                   </h1>
-                  <p className="text-xs text-blue-100 mt-1">
+                  <p className="text-xs text-stone-300 mt-1">
                     {company?.type || 'COMPANY'} • {platformUser.role.replaceAll('_', ' ')}
                   </p>
                 </div>

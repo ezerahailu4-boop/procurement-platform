@@ -11,7 +11,8 @@ import { resetPasswordSchema } from '@/lib/validations'
 import { useToast } from '@/components/ui/toaster'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ShieldCheck, ArrowRight, Loader2, ArrowLeft } from 'lucide-react'
+import { TafLogo } from '@/components/ui/taf-logo'
+import { ArrowRight, Loader2, ArrowLeft } from 'lucide-react'
 
 export default function ResetPasswordPage() {
   const router = useRouter()
@@ -64,11 +65,8 @@ export default function ResetPasswordPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-muted/35 px-4 py-12 relative overflow-hidden">
       <div className="absolute inset-0 bg-hero-glow pointer-events-none" />
       <div className="relative w-full max-w-[420px] space-y-6">
-        <Link href="/" className="flex items-center justify-center gap-2.5 no-underline hover:no-underline">
-          <div className="h-9 w-9 rounded-xl bg-brand-gradient text-white flex items-center justify-center shadow-sm shadow-primary/20">
-            <ShieldCheck className="h-5 w-5" />
-          </div>
-          <span className="font-bold text-lg tracking-tight text-foreground">TAF Procurement</span>
+        <Link href="/" className="flex items-center justify-center no-underline hover:no-underline">
+          <TafLogo size={38} showWordmark />
         </Link>
 
         <div className="rounded-2xl border bg-card p-6 sm:p-7 shadow-sm space-y-5">

@@ -117,9 +117,11 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Calm Executive Header */}
-      <div className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-7 shadow-sm">
-        <div className="absolute inset-0 bg-hero-glow opacity-75 pointer-events-none" />
-        <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
+        <div className="taf-stripe h-[3px] w-full" aria-hidden />
+        <div className="relative p-6 sm:p-7">
+          <div className="absolute inset-0 bg-hero-glow opacity-80 pointer-events-none" />
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
               <span
@@ -158,6 +160,7 @@ export default function DashboardPage() {
               </Button>
             </Link>
           </div>
+        </div>
         </div>
       </div>
 
@@ -324,7 +327,7 @@ function MetricCard({
   tone?: keyof typeof ICON_TONE
 }) {
   return (
-    <Card className="transition-all hover:border-primary/30 hover:shadow-md">
+    <Card className="taf-card-hover hover:border-primary/35">
       <CardContent className="p-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">{label}</span>
@@ -360,7 +363,7 @@ function ActionTile({
 }) {
   return (
     <Link href={href} className="no-underline hover:no-underline group">
-      <div className="h-full rounded-xl border border-border/80 bg-background/70 p-4 hover:border-primary/40 hover:bg-accent/50 transition-all">
+      <div className="h-full rounded-xl border border-border/80 bg-background/70 p-4 taf-card-hover hover:border-primary/40 hover:bg-accent/40">
         <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
           <Icon className="h-4 w-4" />
         </div>

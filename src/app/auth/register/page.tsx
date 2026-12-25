@@ -12,7 +12,8 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { companyRegisterSchema } from '@/lib/validations'
 import { useToast } from '@/components/ui/toaster'
 import { FileUpload } from '@/components/upload/file-upload'
-import { ShieldCheck, CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
+import { TafLogo } from '@/components/ui/taf-logo'
+import { CheckCircle2, ArrowRight, Loader2 } from 'lucide-react'
 
 const schema = companyRegisterSchema.extend({
   tradeLicenceUrl: z.string().min(1, 'Trade licence document is required'),
@@ -74,13 +75,11 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-muted/30">
-      <header className="border-b bg-background/85 backdrop-blur-xl sticky top-0 z-30">
+      <header className="border-b bg-background/90 backdrop-blur-md sticky top-0 z-30">
+        <div className="taf-stripe h-[3px] w-full" aria-hidden />
         <div className="container mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
-          <Link href="/" className="flex items-center gap-2.5 no-underline hover:no-underline">
-            <div className="h-8 w-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center">
-              <ShieldCheck className="h-4 w-4" />
-            </div>
-            <span className="font-bold text-base tracking-tight text-foreground">TAF Procurement</span>
+          <Link href="/" className="no-underline hover:no-underline">
+            <TafLogo size={34} showWordmark />
           </Link>
           <p className="text-sm text-muted-foreground">
             Already registered?{' '}

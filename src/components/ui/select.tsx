@@ -40,7 +40,7 @@ const SelectContent = React.forwardRef<
       ref={ref}
       position={position}
       className={cn(
-        'ui-popover-content relative z-50 max-h-96 min-w-[8rem] overflow-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg shadow-slate-950/10',
+        'ui-popover-content relative z-50 max-h-96 min-w-[8rem] overflow-auto rounded-xl border bg-popover p-1 text-popover-foreground shadow-lg shadow-stone-950/10',
         position === 'popper' &&
           'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
         className
