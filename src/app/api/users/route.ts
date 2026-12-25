@@ -17,7 +17,7 @@ export async function GET(): Promise<NextResponse> {
     }
 
     const users = await prisma.user.findMany({
-      where: { companyId: user.companyId },
+      where: isPlatformAdmin(user) ? {} : { companyId: user.companyId },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -33,6 +33,7 @@ export async function GET(): Promise<NextResponse> {
         inviteExpires: true,
         createdAt: true,
         updatedAt: true,
+        company: { select: { id: true, name: true, type: true } },
       },
     })
 

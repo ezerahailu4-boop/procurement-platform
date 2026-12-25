@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 const DEFAULT_LIMIT = 50
@@ -19,12 +19,13 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       : DEFAULT_LIMIT
 
     const logs = await prisma.activityLog.findMany({
-      where: {
-        companyId: user.companyId,
-      },
+      where: isPlatformAdmin(user) ? {} : { companyId: user.companyId },
       include: {
         user: {
           select: { fullName: true, email: true },
+        },
+        company: {
+          select: { name: true, type: true },
         },
       },
       orderBy: { createdAt: 'desc' },

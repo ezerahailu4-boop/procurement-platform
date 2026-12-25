@@ -11,7 +11,7 @@ export async function GET(): Promise<NextResponse> {
     }
 
     const where = isPlatformAdmin(user)
-      ? { OR: [{ userId: user.id }, { companyId: user.companyId }, { type: 'REGISTRATION' }] }
+      ? {}
       : { OR: [{ userId: user.id }, { companyId: user.companyId, userId: null }] }
 
     const notifications = await prisma.notification.findMany({
@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
 
     if (markAll) {
       const where = isPlatformAdmin(user)
-        ? { read: false, OR: [{ userId: user.id }, { companyId: user.companyId }, { type: 'REGISTRATION' }] }
+        ? { read: false }
         : { read: false, OR: [{ userId: user.id }, { companyId: user.companyId, userId: null }] }
 
       await prisma.notification.updateMany({ where, data: { read: true } })

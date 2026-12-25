@@ -1,5 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server'
-import { getSessionUser } from '@/lib/auth'
+import { NextResponse } from 'next/server'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 
 export async function GET(): Promise<NextResponse> {
@@ -9,17 +9,19 @@ export async function GET(): Promise<NextResponse> {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
+    const admin = isPlatformAdmin(user)
+
     const [company, users, activityCount] = await Promise.all([
       prisma.company.findUnique({
         where: { id: user.companyId },
         select: { id: true, name: true, status: true, type: true, createdAt: true },
       }),
       prisma.user.findMany({
-        where: { companyId: user.companyId },
+        where: admin ? {} : { companyId: user.companyId },
         select: { id: true, status: true, telegramLinked: true },
       }),
       prisma.activityLog.count({
-        where: { companyId: user.companyId },
+        where: admin ? {} : { companyId: user.companyId },
       }),
     ])
 
