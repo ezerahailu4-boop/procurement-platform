@@ -76,6 +76,9 @@ model User {
   lockedUntil       DateTime?
   passwordResetToken String?
   passwordResetExpires DateTime?
+  passwordResetOtpHash String?
+  passwordResetOtpExpires DateTime?
+  passwordResetOtpAttempts Int @default(0)
   pinResetToken     String?
   pinResetExpires   DateTime?
   createdAt         DateTime @default(now())
