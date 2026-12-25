@@ -77,7 +77,7 @@ export default function RegisterPage() {
       <header className="border-b bg-background/85 backdrop-blur-xl sticky top-0 z-30">
         <div className="container mx-auto flex h-16 max-w-5xl items-center justify-between px-4">
           <Link href="/" className="flex items-center gap-2.5 no-underline hover:no-underline">
-            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center">
+            <div className="h-8 w-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center">
               <ShieldCheck className="h-4 w-4" />
             </div>
             <span className="font-bold text-base tracking-tight text-foreground">TAF Procurement</span>
@@ -179,7 +179,7 @@ export default function RegisterPage() {
                   <p className="text-xs text-destructive">{errors.tradeLicenceUrl.message}</p>
                 )}
                 {tradeLicenceUrl && (
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
+                  <p className="text-xs text-success inline-flex items-center gap-1 mt-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Trade licence attached
                   </p>
@@ -199,7 +199,7 @@ export default function RegisterPage() {
                   }}
                 />
                 {otherDocumentsUrl && (
-                  <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 mt-1">
+                  <p className="text-xs text-success inline-flex items-center gap-1 mt-1">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Additional document attached
                   </p>
@@ -213,8 +213,9 @@ export default function RegisterPage() {
 
             <Button
               type="submit"
+              variant="brand"
               disabled={isSubmitting}
-              className="w-full h-12 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-95 shadow-sm shadow-blue-600/20 font-semibold gap-2"
+              className="w-full h-12 font-semibold gap-2"
             >
               {isSubmitting ? (
                 <>

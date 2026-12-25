@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from 'react'
+import { AlertCircle, AlertTriangle, CheckCircle2, Info } from 'lucide-react'
 import {
   ToastProvider,
   ToastViewport,
@@ -12,6 +13,8 @@ import {
 const TOAST_LIMIT = 5
 const TOAST_DEFAULT_DURATION = 5000
 
+export type ToastVariant = 'default' | 'success' | 'destructive' | 'warning' | 'info'
+
 export type ToasterToast = {
   id: string
   title?: React.ReactNode
@@ -19,6 +22,7 @@ export type ToasterToast = {
   action?: React.ReactNode
   duration?: number
   open?: boolean
+  variant?: ToastVariant
 }
 
 type ToastInput = Omit<ToasterToast, 'id' | 'open'> & { id?: string }
@@ -32,11 +36,38 @@ function emit() {
   }
 }
 
+function inferVariant(title: React.ReactNode, explicit?: ToastVariant): ToastVariant {
+  if (explicit) return explicit
+  if (typeof title !== 'string') return 'default'
+  const lower = title.toLowerCase()
+  if (lower.includes('error') || lower.includes('fail') || lower.includes('invalid')) {
+    return 'destructive'
+  }
+  if (
+    lower.includes('success') ||
+    lower.includes('copied') ||
+    lower.includes('activated') ||
+    lower.includes('submitted') ||
+    lower.includes('reset') ||
+    lower.includes('welcome')
+  ) {
+    return 'success'
+  }
+  if (lower.includes('warning') || lower.includes('pending')) {
+    return 'warning'
+  }
+  if (lower.includes('telegram') || lower.includes('code') || lower.includes('sent')) {
+    return 'info'
+  }
+  return 'default'
+}
+
 export function toast(props: ToastInput) {
   const id = props.id || Math.random().toString(36).slice(2, 9)
   const newToast: ToasterToast = {
     ...props,
     id,
+    variant: inferVariant(props.title, props.variant),
     open: true,
     duration: props.duration ?? TOAST_DEFAULT_DURATION,
   }
@@ -86,25 +117,47 @@ export function useToast() {
   }
 }
 
+const VARIANT_ICON: Record<ToastVariant, { icon: React.ElementType; className: string } | null> = {
+  default: null,
+  success: { icon: CheckCircle2, className: 'bg-success/15 text-success' },
+  destructive: { icon: AlertCircle, className: 'bg-destructive/15 text-destructive' },
+  warning: { icon: AlertTriangle, className: 'bg-warning/15 text-warning' },
+  info: { icon: Info, className: 'bg-info/15 text-info' },
+}
+
 export function Toaster() {
   const { toasts, dismiss } = useToast()
 
   return (
     <ToastProvider>
-      {toasts.map(({ id, title, description, action, duration, open }) => (
-        <Toast
-          key={id}
-          open={open}
-          duration={duration}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) dismiss(id)
-          }}
-        >
-          {title && <ToastTitle>{title}</ToastTitle>}
-          {description && <ToastDescription>{description}</ToastDescription>}
-          {action}
-        </Toast>
-      ))}
+      {toasts.map(({ id, title, description, action, duration, open, variant = 'default' }) => {
+        const iconMeta = VARIANT_ICON[variant]
+        const Icon = iconMeta?.icon
+        return (
+          <Toast
+            key={id}
+            variant={variant}
+            open={open}
+            duration={duration}
+            onOpenChange={(isOpen) => {
+              if (!isOpen) dismiss(id)
+            }}
+          >
+            {Icon && (
+              <div
+                className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${iconMeta.className}`}
+              >
+                <Icon className="h-4 w-4" />
+              </div>
+            )}
+            <div className="grid flex-1 gap-1 min-w-0">
+              {title && <ToastTitle>{title}</ToastTitle>}
+              {description && <ToastDescription>{description}</ToastDescription>}
+              {action && <div className="mt-1">{action}</div>}
+            </div>
+          </Toast>
+        )
+      })}
       <ToastViewport />
     </ToastProvider>
   )

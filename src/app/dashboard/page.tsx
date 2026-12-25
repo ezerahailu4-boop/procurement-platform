@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/components/ui/toaster'
+import { getStatusBadgeClass } from '@/lib/status'
 import {
   Users,
   ShieldCheck,
@@ -35,13 +36,6 @@ interface ActivityLogItem {
   channel: string
   createdAt: string
   user: { fullName: string; email: string } | null
-}
-
-const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
-  PENDING: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/20',
-  REJECTED: 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20',
-  SUSPENDED: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
 }
 
 export default function DashboardPage() {
@@ -90,8 +84,8 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-32 rounded-2xl bg-card border animate-pulse" />
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div className="h-28 rounded-2xl bg-card border animate-pulse" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {[1, 2, 3, 4].map((n) => (
             <div key={n} className="h-28 rounded-2xl bg-card border animate-pulse" />
           ))}
@@ -106,9 +100,9 @@ export default function DashboardPage() {
 
   if (!stats) {
     return (
-      <div className="rounded-2xl border border-destructive/40 bg-destructive/10 p-6">
+      <div className="rounded-2xl border border-destructive/35 bg-destructive/10 p-6">
         <h3 className="text-base font-semibold text-destructive">Unable to load dashboard</h3>
-        <p className="text-sm text-destructive/80 mt-1">
+        <p className="text-sm text-muted-foreground mt-1">
           Please check your connection and try refreshing.
         </p>
         <Button variant="outline" size="sm" className="mt-4" onClick={() => window.location.reload()}>
@@ -122,30 +116,43 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-6 sm:p-8 text-white shadow-md">
-        <div className="absolute -right-16 -top-16 h-56 w-56 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
+      {/* Calm Executive Header */}
+      <div className="relative overflow-hidden rounded-2xl border bg-card p-6 sm:p-7 shadow-sm">
+        <div className="absolute inset-0 bg-hero-glow opacity-75 pointer-events-none" />
         <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-semibold mb-3">
-              {companyStatus === 'ACTIVE' ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-300" />
-              ) : (
-                <Clock className="h-3.5 w-3.5 text-amber-300" />
-              )}
-              {stats.company?.type || 'COMPANY'} • {companyStatus}
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClass(companyStatus)}`}
+              >
+                {companyStatus === 'ACTIVE' ? (
+                  <CheckCircle2 className="h-3 w-3" />
+                ) : (
+                  <Clock className="h-3 w-3" />
+                )}
+                {companyStatus}
+              </span>
+              <span className="rounded-full border bg-background/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                {stats.company?.type || 'COMPANY'}
+              </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Welcome back, {user?.fullName || 'Team Member'}
             </h1>
-            <p className="text-sm text-blue-100 mt-1">
-              {stats.company?.name || 'Your company workspace'} — live overview of team access and activity.
+            <p className="text-sm text-muted-foreground">
+              {stats.company?.name || 'Your company workspace'} — live overview of team access and audit activity.
             </p>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <Link href="/companies" className="no-underline hover:no-underline">
+              <Button variant="outline" size="sm" className="gap-1.5">
+                <Building2 className="h-4 w-4" />
+                Company
+              </Button>
+            </Link>
             <Link href="/users" className="no-underline hover:no-underline">
-              <Button className="bg-white text-blue-700 hover:bg-blue-50 font-semibold rounded-xl gap-1.5">
+              <Button variant="brand" size="sm" className="gap-1.5">
                 <Users className="h-4 w-4" />
                 Manage Team
               </Button>
@@ -155,50 +162,54 @@ export default function DashboardPage() {
       </div>
 
       {/* KPI Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         <MetricCard
           label="Company Status"
           value={companyStatus}
           meta={stats.company?.type || 'COMPANY'}
-          badgeClass={STATUS_BADGE[companyStatus] || STATUS_BADGE.PENDING}
+          badgeClass={getStatusBadgeClass(companyStatus)}
           icon={Building2}
+          tone="primary"
         />
         <MetricCard
           label="Active Users"
           value={stats.stats.activeUsers}
           meta={`${stats.stats.totalUsers} total team members`}
           icon={Users}
+          tone="success"
         />
         <MetricCard
           label="Telegram Linked"
           value={stats.stats.telegramLinked}
           meta={user?.telegramLinked ? 'Your account is linked' : 'Link your account'}
           icon={Send}
+          tone="info"
         />
         <MetricCard
           label="Activity Events"
           value={stats.stats.recentActivity}
           meta="Tracked in audit log"
           icon={Activity}
+          tone="primary"
         />
       </div>
 
       {/* First-login Supplier Profile Prompt */}
       {stats.company?.type === 'SUPPLIER' && !supplierProfileComplete && (
-        <div className="rounded-2xl border border-amber-300 dark:border-amber-500/30 bg-amber-50/80 dark:bg-amber-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-warning/35 bg-warning/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-              <ShieldCheck className="h-4 w-4" />
+            <div className="h-10 w-10 rounded-xl bg-warning text-warning-foreground flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm">Complete your supplier profile</h3>
+              <h3 className="font-semibold text-sm text-foreground">Complete your supplier profile</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Add your categories, logo, proforma prefix, delivery options, and payment term so buyers can work with you.
               </p>
             </div>
           </div>
           <Link href="/supplier" className="no-underline hover:no-underline shrink-0">
-            <Button size="sm" className="rounded-xl bg-amber-600 text-white hover:bg-amber-700 gap-1.5">
+            <Button size="sm" className="bg-warning text-warning-foreground hover:opacity-95 gap-1.5">
               Complete Profile
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
@@ -208,20 +219,20 @@ export default function DashboardPage() {
 
       {/* Telegram Prompt (only when not linked) */}
       {!user?.telegramLinked && (
-        <div className="rounded-2xl border border-blue-200 dark:border-blue-500/30 bg-blue-50/70 dark:bg-blue-500/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-info/30 bg-info/10 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="h-10 w-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-xl bg-info text-info-foreground flex items-center justify-center shrink-0">
               <Send className="h-4 w-4" />
             </div>
             <div>
-              <h3 className="font-semibold text-sm">Connect Telegram for instant alerts</h3>
+              <h3 className="font-semibold text-sm text-foreground">Connect Telegram for instant alerts</h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 Link your account to @tafprocurementbot to get notifications and use the mobile Mini App.
               </p>
             </div>
           </div>
           <Link href="/telegram-link" className="no-underline hover:no-underline shrink-0">
-            <Button size="sm" className="rounded-xl bg-blue-600 text-white hover:bg-blue-700 gap-1.5">
+            <Button size="sm" className="bg-info text-info-foreground hover:opacity-95 gap-1.5">
               Link Telegram
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Button>
@@ -231,7 +242,7 @@ export default function DashboardPage() {
 
       {/* Main Two-Column Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <Card className="lg:col-span-2 rounded-2xl shadow-sm">
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="text-base">Quick Actions</CardTitle>
             <CardDescription>Jump straight to common tasks</CardDescription>
@@ -244,7 +255,7 @@ export default function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-3 rounded-2xl shadow-sm">
+        <Card className="lg:col-span-3">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div>
               <CardTitle className="text-base">Recent Activity</CardTitle>
@@ -260,11 +271,11 @@ export default function DashboardPage() {
                 No activity recorded yet.
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 {recentLogs.map((log) => (
                   <div
                     key={log.id}
-                    className="flex items-center gap-3 rounded-xl border bg-background px-3.5 py-2.5"
+                    className="flex items-center gap-3 rounded-xl border border-border/70 bg-background/70 px-3.5 py-2.5 transition-colors hover:bg-muted/40"
                   >
                     <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                       <Activity className="h-4 w-4" />
@@ -273,7 +284,7 @@ export default function DashboardPage() {
                       <p className="text-sm font-medium truncate">
                         {log.action.replaceAll('_', ' ')}
                       </p>
-                      <p className="text-xs text-muted-foreground truncate">
+                      <p className="text-xs text-muted-foreground truncate tabular-nums">
                         {log.user?.fullName || 'System'} • {new Date(log.createdAt).toLocaleString()}
                       </p>
                     </div>
@@ -291,25 +302,33 @@ export default function DashboardPage() {
   )
 }
 
+const ICON_TONE = {
+  primary: 'bg-primary/10 text-primary',
+  success: 'bg-success/12 text-success',
+  info: 'bg-info/12 text-info',
+}
+
 function MetricCard({
   label,
   value,
   meta,
   icon: Icon,
   badgeClass,
+  tone = 'primary',
 }: {
   label: string
   value: string | number
   meta: string
   icon: React.ElementType
   badgeClass?: string
+  tone?: keyof typeof ICON_TONE
 }) {
   return (
-    <Card className="rounded-2xl shadow-sm hover:shadow-md transition-shadow">
+    <Card className="transition-all hover:border-primary/30 hover:shadow-md">
       <CardContent className="p-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-medium text-muted-foreground">{label}</span>
-          <div className="h-8 w-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
+          <div className={`h-8 w-8 rounded-xl flex items-center justify-center ${ICON_TONE[tone]}`}>
             <Icon className="h-4 w-4" />
           </div>
         </div>
@@ -319,7 +338,7 @@ function MetricCard({
               {value}
             </span>
           ) : (
-            <p className="text-2xl font-bold tracking-tight">{value}</p>
+            <p className="text-2xl font-bold tracking-tight tabular-nums">{value}</p>
           )}
         </div>
         <p className="text-xs text-muted-foreground mt-1.5">{meta}</p>
@@ -341,7 +360,7 @@ function ActionTile({
 }) {
   return (
     <Link href={href} className="no-underline hover:no-underline group">
-      <div className="h-full rounded-xl border bg-background p-4 hover:border-primary/50 hover:bg-accent/50 transition-all">
+      <div className="h-full rounded-xl border border-border/80 bg-background/70 p-4 hover:border-primary/40 hover:bg-accent/50 transition-all">
         <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3 group-hover:scale-105 transition-transform">
           <Icon className="h-4 w-4" />
         </div>

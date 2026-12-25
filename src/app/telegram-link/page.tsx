@@ -75,10 +75,10 @@ export default function TelegramLinkPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted">
+      <div className="flex min-h-[360px] items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
-          <p className="text-muted-foreground">Loading Telegram settings...</p>
+          <div className="h-8 w-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <p className="text-sm text-muted-foreground">Loading Telegram settings...</p>
         </div>
       </div>
     )
@@ -108,12 +108,12 @@ export default function TelegramLinkPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-3 p-4 rounded-lg bg-green-50 border border-green-100">
-              <CheckCircle2 className="h-6 w-6 text-green-600" />
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-success/10 border border-success/25">
+              <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
               <div>
-                <h3 className="font-medium text-green-800">Linked Successfully</h3>
-                <p className="text-sm text-green-700">
-                  You'll receive notifications through the @tafprocurementbot bot.
+                <h3 className="text-sm font-semibold text-foreground">Linked Successfully</h3>
+                <p className="text-xs text-muted-foreground">
+                  You&apos;ll receive notifications through the @tafprocurementbot bot.
                 </p>
               </div>
             </div>
@@ -172,18 +172,18 @@ export default function TelegramLinkPage() {
                 )}
               </div>
 
-              <div className="rounded-lg border border-info/20 bg-info/5 p-4">
+              <div className="rounded-xl border border-info/30 bg-info/10 p-4">
                 <div className="flex items-start gap-3">
-                  <div className="h-6 w-6 rounded-full bg-info flex items-center justify-center text-info-foreground">
-                    <i>🤖</i>
+                  <div className="h-8 w-8 rounded-lg bg-info text-info-foreground flex items-center justify-center shrink-0">
+                    <Bot className="h-4 w-4" />
                   </div>
                   <div>
-                    <h3 className="font-medium">How to Link</h3>
-                    <ol className="text-sm text-muted-foreground list-disc list-inside mt-2 space-y-1">
-                      <li>Open <a href="https://t.me/tafprocurementbot" className="text-info underline">@tafprocurementbot</a> in Telegram</li>
-                      <li>Send <code className="bg-info/20 px-1 rounded">/start</code></li>
-                      <li>Send your code: <code className="bg-info/20 px-1 rounded font-mono">{telegramCode}</code></li>
-                      <li>You'll be connected instantly!</li>
+                    <h3 className="text-sm font-semibold text-foreground">How to Link</h3>
+                    <ol className="text-xs text-muted-foreground list-decimal list-inside mt-1.5 space-y-1">
+                      <li>Open <a href="https://t.me/tafprocurementbot" className="text-info underline font-medium">@tafprocurementbot</a> in Telegram</li>
+                      <li>Send <code className="bg-info/15 text-info px-1.5 py-0.5 rounded font-mono">/start</code></li>
+                      <li>Send your code: <code className="bg-info/15 text-info px-1.5 py-0.5 rounded font-mono">{telegramCode || '—'}</code></li>
+                      <li>You&apos;ll be connected instantly!</li>
                     </ol>
                   </div>
                 </div>
@@ -207,7 +207,7 @@ export default function TelegramLinkPage() {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-medium">Instant Notifications</h4>
                   <p className="text-sm text-muted-foreground">
@@ -216,7 +216,7 @@ export default function TelegramLinkPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-medium">Account Security</h4>
                   <p className="text-sm text-muted-foreground">
@@ -225,7 +225,7 @@ export default function TelegramLinkPage() {
                 </div>
               </div>
               <div className="flex items-start gap-3">
-                <CheckCircle2 className="h-5 w-5 text-green-600 shrink-0 mt-0.5" />
+                <CheckCircle2 className="h-5 w-5 text-success shrink-0 mt-0.5" />
                 <div>
                   <h4 className="font-medium">Easy Commands</h4>
                   <p className="text-sm text-muted-foreground">

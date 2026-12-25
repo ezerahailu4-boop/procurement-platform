@@ -260,17 +260,17 @@ function ItemRow({
   return (
     <div className="flex items-center justify-between gap-3 rounded-xl border bg-background px-3.5 py-2.5">
       <div className="flex items-center gap-2.5 min-w-0">
-        <span className={`h-2 w-2 rounded-full shrink-0 ${item.active ? 'bg-emerald-500' : 'bg-zinc-400'}`} />
+        <span className={`h-2 w-2 rounded-full shrink-0 ${item.active ? 'bg-success' : 'bg-muted-foreground/40'}`} />
         <span className={`text-sm font-medium truncate ${!item.active ? 'text-muted-foreground line-through' : ''}`}>
           {item.name}
         </span>
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <span
-          className={`text-[11px] px-2 py-0.5 rounded-full font-semibold ${
+          className={`text-[11px] px-2 py-0.5 rounded-full border font-semibold ${
             item.active
-              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-              : 'bg-zinc-500/15 text-zinc-600 dark:text-zinc-400'
+              ? 'bg-success/12 text-success border-success/25'
+              : 'bg-muted text-muted-foreground border-border'
           }`}
         >
           {item.active ? 'Active' : 'Inactive'}

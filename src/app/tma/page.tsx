@@ -78,10 +78,10 @@ type AppTab = 'home' | 'workspace' | 'account'
 type LinkMode = 'login' | 'code'
 
 const STATUS_BADGE: Record<string, string> = {
-  ACTIVE: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border-emerald-500/20',
-  PENDING: 'bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/20',
-  REJECTED: 'bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/20',
-  SUSPENDED: 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300 border-zinc-500/20',
+  ACTIVE: 'bg-success/12 text-success border-success/25',
+  PENDING: 'bg-warning/15 text-warning border-warning/30',
+  REJECTED: 'bg-destructive/12 text-destructive border-destructive/25',
+  SUSPENDED: 'bg-muted text-muted-foreground border-border',
 }
 
 export default function TMAPage() {
@@ -117,8 +117,8 @@ export default function TMAPage() {
     const isDark = wa.colorScheme === 'dark'
     document.documentElement.classList.toggle('dark', isDark)
     try {
-      wa.setHeaderColor?.(isDark ? '#09090b' : '#ffffff')
-      wa.setBackgroundColor?.(isDark ? '#09090b' : '#f8fafc')
+      wa.setHeaderColor?.(isDark ? '#090d16' : '#f8fafc')
+      wa.setBackgroundColor?.(isDark ? '#090d16' : '#f8fafc')
     } catch {
       // Ignore on unsupported clients
     }
@@ -302,7 +302,7 @@ export default function TMAPage() {
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-md">
         <div className="flex h-14 items-center justify-between px-4 max-w-lg mx-auto w-full">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+            <div className="h-8 w-8 rounded-xl bg-brand-gradient text-white flex items-center justify-center shadow-sm shrink-0">
               <ShieldCheck className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -348,7 +348,7 @@ export default function TMAPage() {
         {!platformUser ? (
           <div className="space-y-4">
             {/* Hero Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-5 text-white shadow-md">
+            <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-md">
               <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
               <div className="relative">
                 <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium mb-3">
@@ -562,7 +562,7 @@ export default function TMAPage() {
         ) : tab === 'home' ? (
           <div className="space-y-4">
             {/* Greeting & Status Banner */}
-            <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-5 text-white shadow-md">
+            <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-md">
               <div className="absolute -right-12 -top-12 h-36 w-36 rounded-full bg-sky-400/25 blur-2xl pointer-events-none" />
               <div className="relative flex items-start justify-between gap-3">
                 <div>
@@ -700,7 +700,7 @@ export default function TMAPage() {
           <div className="space-y-4">
             <Card className="rounded-2xl shadow-sm">
               <CardContent className="p-5 flex items-center gap-3.5">
-                <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0">
+                <div className="h-12 w-12 rounded-2xl bg-brand-gradient text-white flex items-center justify-center shrink-0">
                   <UserIcon className="h-6 w-6" />
                 </div>
                 <div className="min-w-0 flex-1">
@@ -710,7 +710,7 @@ export default function TMAPage() {
                     <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusClass}`}>
                       {company?.status || 'ACTIVE'}
                     </span>
-                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-success/12 text-success border-success/25">
                       Telegram Linked
                     </span>
                   </div>

@@ -294,10 +294,10 @@ export default function UsersPage() {
 
   const statusColor = (status: string) => {
     switch (status) {
-      case 'ACTIVE': return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-      case 'INVITED': return 'bg-blue-500/15 text-blue-700 dark:text-blue-400'
-      case 'DEACTIVATED': return 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300'
-      default: return 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300'
+      case 'ACTIVE': return 'bg-success/12 text-success border border-success/25'
+      case 'INVITED': return 'bg-info/12 text-info border border-info/25'
+      case 'DEACTIVATED': return 'bg-muted text-muted-foreground border border-border'
+      default: return 'bg-muted text-muted-foreground border border-border'
     }
   }
 
@@ -362,7 +362,7 @@ export default function UsersPage() {
                 onUpload={(r) => setStampUrl(r.url)}
               />
               {(hasStamp || stampUrl) && (
-                <p className="text-xs text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1">
+                <p className="text-xs text-success inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   {stampUrl ? 'New stamp ready to save' : 'Company stamp uploaded (private)'}
                 </p>
@@ -412,7 +412,7 @@ export default function UsersPage() {
                       </div>
                     </td>
                     <td className="p-3.5">
-                      <span className={`text-xs font-medium ${u.telegramLinked ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                      <span className={`text-xs font-medium ${u.telegramLinked ? 'text-success' : 'text-muted-foreground'}`}>
                         {u.telegramLinked ? 'Linked' : 'Not linked'}
                       </span>
                     </td>

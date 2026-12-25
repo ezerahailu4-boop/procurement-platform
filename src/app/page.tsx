@@ -22,7 +22,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
         <div className="container mx-auto flex h-16 items-center justify-between px-4 max-w-6xl">
           <Link href="/" className="flex items-center gap-2.5 no-underline hover:no-underline">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shadow-sm shadow-blue-600/25">
+            <div className="h-9 w-9 rounded-xl bg-brand-gradient text-white flex items-center justify-center shadow-sm shadow-primary/25">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div className="leading-none">
@@ -48,10 +48,7 @@ export default function HomePage() {
               </Button>
             </Link>
             <Link href="/auth/register" className="no-underline hover:no-underline">
-              <Button
-                size="sm"
-                className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-95 shadow-sm shadow-blue-600/25 gap-1.5"
-              >
+              <Button variant="brand" size="sm" className="gap-1.5">
                 Get started
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>
@@ -68,14 +65,14 @@ export default function HomePage() {
 
           <div className="relative container mx-auto px-4 pt-20 pb-20 max-w-6xl">
             <div className="text-center max-w-3xl mx-auto">
-              <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 dark:border-blue-500/30 bg-blue-50/80 dark:bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-700 dark:text-blue-300 mb-6 backdrop-blur">
+              <div className="inline-flex items-center gap-2 rounded-full border border-primary/25 bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary mb-6 backdrop-blur">
                 <Sparkles className="h-3.5 w-3.5" />
                 Verified B2B Procurement + Telegram Mini App
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.08]">
                 Procurement built for{' '}
-                <span className="bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-500 bg-clip-text text-transparent">
+                <span className="bg-gradient-to-r from-primary via-indigo-500 to-info bg-clip-text text-transparent">
                   verified businesses
                 </span>
               </h1>
@@ -89,7 +86,8 @@ export default function HomePage() {
                 <Link href="/auth/register" className="w-full sm:w-auto no-underline hover:no-underline">
                   <Button
                     size="lg"
-                    className="w-full sm:w-auto h-12 px-7 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-95 shadow-lg shadow-blue-600/25 gap-2 text-sm font-semibold"
+                    variant="brand"
+                    className="w-full sm:w-auto h-12 px-7 shadow-lg shadow-primary/20 gap-2 text-sm font-semibold"
                   >
                     Register Your Company
                     <ArrowRight className="h-4 w-4" />
@@ -114,15 +112,15 @@ export default function HomePage() {
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                   TIN &amp; Trade Licence Verified
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-emerald-500" />
+                  <Lock className="h-3.5 w-3.5 text-success" />
                   Role-Based Access &amp; PINs
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <Activity className="h-3.5 w-3.5 text-emerald-500" />
+                  <Activity className="h-3.5 w-3.5 text-success" />
                   Full Audit Trail
                 </span>
               </div>
@@ -140,7 +138,7 @@ export default function HomePage() {
                   <div className="text-[11px] font-medium text-muted-foreground rounded-md border bg-background px-3 py-0.5">
                     TAF Procurement workspace
                   </div>
-                  <div className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  <div className="text-[11px] font-semibold text-success">
                     ● Live
                   </div>
                 </div>
@@ -149,7 +147,7 @@ export default function HomePage() {
                   <div className="rounded-xl border bg-background p-4">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-medium text-muted-foreground">Verification</span>
-                      <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      <span className="rounded-full border border-success/25 bg-success/12 px-2 py-0.5 text-[10px] font-semibold text-success">
                         ACTIVE
                       </span>
                     </div>
@@ -177,7 +175,7 @@ export default function HomePage() {
                     </div>
                   </div>
 
-                  <div className="rounded-xl border bg-gradient-to-br from-blue-600 to-indigo-600 p-4 text-white">
+                  <div className="rounded-xl border bg-brand-gradient p-4 text-white">
                     <div className="flex items-center justify-between mb-3">
                       <span className="text-xs font-medium text-blue-100">Telegram Bot</span>
                       <Send className="h-4 w-4 text-blue-100" />
@@ -204,7 +202,7 @@ export default function HomePage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div className="rounded-2xl border bg-card p-7 shadow-sm hover:shadow-md transition-shadow">
-              <div className="h-11 w-11 rounded-xl bg-blue-500/10 text-blue-600 dark:text-blue-400 flex items-center justify-center mb-4">
+              <div className="h-11 w-11 rounded-xl bg-info/12 text-info flex items-center justify-center mb-4">
                 <ShoppingBag className="h-5 w-5" />
               </div>
               <h3 className="text-xl font-bold">For Buying Companies</h3>
@@ -285,7 +283,7 @@ export default function HomePage() {
 
         {/* Telegram Showcase Banner */}
         <section id="telegram" className="container mx-auto px-4 py-20 max-w-6xl">
-          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-8 sm:p-12 text-white shadow-xl">
+          <div className="relative overflow-hidden rounded-3xl bg-brand-panel p-8 sm:p-12 text-white shadow-xl">
             <div className="absolute -right-20 -top-20 h-64 w-64 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
             <div className="relative flex flex-col lg:flex-row items-start lg:items-center justify-between gap-8">
               <div className="max-w-xl">
@@ -311,7 +309,7 @@ export default function HomePage() {
                 >
                   <Button
                     size="lg"
-                    className="w-full sm:w-auto h-12 px-7 rounded-xl bg-white text-blue-700 hover:bg-blue-50 font-semibold gap-2"
+                    className="w-full sm:w-auto h-12 px-7 rounded-xl bg-white text-slate-900 hover:bg-slate-100 font-semibold gap-2"
                   >
                     <Send className="h-4 w-4" />
                     Launch @tafprocurementbot
@@ -358,7 +356,7 @@ export default function HomePage() {
 function CheckItem({ text }: { text: string }) {
   return (
     <li className="flex items-center gap-2.5">
-      <CheckCircle2 className="h-4 w-4 text-emerald-500 shrink-0" />
+      <CheckCircle2 className="h-4 w-4 text-success shrink-0" />
       <span>{text}</span>
     </li>
   )
@@ -387,7 +385,7 @@ function FeatureCard({
 function StepCard({ step, title, desc }: { step: string; title: string; desc: string }) {
   return (
     <div className="rounded-2xl border bg-card p-6 shadow-sm">
-      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs font-bold mb-4">
+      <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-brand-gradient text-white text-xs font-bold mb-4 tabular-nums">
         {step}
       </span>
       <h3 className="font-bold text-base">{title}</h3>

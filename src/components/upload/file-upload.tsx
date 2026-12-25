@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useId } from 'react'
-import { Upload, AlertCircle, CheckCircle } from 'lucide-react'
+import { Upload, AlertCircle, CheckCircle2, FileText, Loader2 } from 'lucide-react'
 
 type UploadFolder = 'documents' | 'images' | 'general' | 'licences' | 'logos' | 'signatures' | 'stamps'
 
@@ -68,7 +68,6 @@ export function FileUpload({
     const newFiles: UploadFile[] = []
 
     for (const file of fileList) {
-      // Validate size
       if (file.size > maxSize) {
         newFiles.push({
           file,
@@ -79,13 +78,12 @@ export function FileUpload({
         continue
       }
 
-      // Validate type
       if (!allowedTypes.includes(file.type)) {
         newFiles.push({
           file,
           status: 'error',
           progress: 0,
-          error: `Invalid type: ${file.type}`,
+          error: `Invalid type: ${file.type || 'unknown'}`,
         })
         continue
       }
@@ -104,7 +102,7 @@ export function FileUpload({
 
   const uploadFileToServer = async (uploadFile: UploadFile) => {
     setFiles((prev) =>
-      prev.map((f) => (f.file === uploadFile.file ? { ...f, status: 'uploading', progress: 10 } : f))
+      prev.map((f) => (f.file === uploadFile.file ? { ...f, status: 'uploading', progress: 35 } : f))
     )
 
     try {
@@ -155,26 +153,26 @@ export function FileUpload({
     if (!targetFile) return
     setFiles((prev) =>
       prev.map((f, i) =>
-        i === index ? { ...f, status: 'uploading', progress: 0, error: undefined } : f
+        i === index ? { ...f, status: 'uploading', progress: 20, error: undefined } : f
       )
     )
     uploadFileToServer(targetFile)
   }
 
   const hasErrors = files.some((f) => f.status === 'error')
-  const hasPending = files.some((f) => f.status === 'pending' || f.status === 'uploading')
   const successFiles = files.filter((f) => f.status === 'success')
 
   return (
     <div className="space-y-3">
       <div
         onDragEnter={handleDragEnter}
+        onDragOver={(e) => e.preventDefault()}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`rounded-xl border-2 border-dashed p-8 text-center transition-all duration-200 ${
+        className={`rounded-xl border-2 border-dashed p-6 text-center transition-all duration-150 ${
           isDragging
-            ? 'border-primary bg-primary/5'
-            : 'border-input hover:border-primary hover:bg-muted'
+            ? 'border-primary bg-primary/8'
+            : 'border-input bg-muted/20 hover:border-primary/60 hover:bg-muted/40'
         }`}
       >
         <input
@@ -185,15 +183,19 @@ export function FileUpload({
           onChange={handleFileSelect}
           className="sr-only"
         />
-        <label htmlFor={inputId} className="flex flex-col items-center gap-3 cursor-pointer">
-          <Upload className={`h-8 w-8 ${
-            isDragging ? 'text-primary' : 'text-muted-foreground'
-          }`} />
-          <p className={isDragging ? 'text-primary font-medium' : 'text-muted-foreground'}>
-            {isDragging ? 'Drop files here' : 'Click to upload'}
+        <label htmlFor={inputId} className="flex flex-col items-center gap-2 cursor-pointer">
+          <div
+            className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors ${
+              isDragging ? 'bg-primary/15 text-primary' : 'bg-muted text-muted-foreground'
+            }`}
+          >
+            <Upload className="h-5 w-5" />
+          </div>
+          <p className={`text-sm font-medium ${isDragging ? 'text-primary' : 'text-foreground'}`}>
+            {isDragging ? 'Drop files here' : 'Click to upload or drag and drop'}
           </p>
           <p className="text-xs text-muted-foreground">
-            {imageOnly ? 'JPG, PNG (max 2 MB)' : 'PDF, JPG, PNG (max 5 MB)'}
+            {imageOnly ? `JPG, PNG (max ${maxSizeMB} MB)` : `PDF, JPG, PNG (max ${maxSizeMB} MB)`}
           </p>
         </label>
       </div>
@@ -202,60 +204,69 @@ export function FileUpload({
         <div className="space-y-2 max-h-48 overflow-y-auto">
           {files.map((f, i) => (
             <div
-              key={i}
-              className={`flex items-center justify-between gap-3 px-3 py-2 rounded-lg border ${
+              key={`${f.file.name}-${i}`}
+              className={`flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border ${
                 f.status === 'success'
-                  ? 'border-green-200 bg-green-50'
+                  ? 'border-success/30 bg-success/10'
                   : f.status === 'error'
-                    ? 'border-red-200 bg-red-50'
-                    : 'border-muted bg-muted'
+                    ? 'border-destructive/30 bg-destructive/10'
+                    : 'border-border bg-muted/40'
               }`}
             >
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <span className="text-gray-500">
-                  {f.status === 'success' ? '📄' : '⏳'}
-                </span>
-                <span className="text-sm truncate" title={f.file.name}>
+              <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                {f.status === 'success' ? (
+                  <FileText className="h-4 w-4 text-success shrink-0" />
+                ) : f.status === 'error' ? (
+                  <AlertCircle className="h-4 w-4 text-destructive shrink-0" />
+                ) : (
+                  <Loader2 className="h-4 w-4 text-primary animate-spin shrink-0" />
+                )}
+                <span className="text-sm font-medium truncate" title={f.file.name}>
                   {f.file.name}
                 </span>
-                <span className="text-xs text-muted-foreground ml-2">
+                <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                   {(f.file.size / 1024).toFixed(1)} KB
                 </span>
               </div>
 
               {f.status === 'error' ? (
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-red-600">{f.error}</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs text-destructive max-w-[160px] truncate" title={f.error}>
+                    {f.error}
+                  </span>
                   <button
+                    type="button"
                     onClick={() => retryFile(i)}
-                    className="text-xs text-primary hover:underline p-1"
+                    className="text-xs font-medium text-primary hover:underline"
                   >
                     Retry
                   </button>
                   <button
+                    type="button"
                     onClick={() => removeFile(i)}
-                    className="text-xs text-muted-foreground hover:text-destructive p-1"
+                    className="text-xs font-medium text-muted-foreground hover:text-destructive"
                   >
                     Remove
                   </button>
                 </div>
               ) : f.status === 'success' ? (
-                <div className="flex items-center gap-2">
-                  <CheckCircle className="h-4 w-4 text-green-500" />
+                <div className="flex items-center gap-2 shrink-0">
+                  <CheckCircle2 className="h-4 w-4 text-success" />
                   <button
+                    type="button"
                     onClick={() => removeFile(i)}
-                    className="text-xs text-muted-foreground hover:text-destructive p-1"
+                    className="text-xs font-medium text-muted-foreground hover:text-destructive"
                   >
                     Remove
                   </button>
                 </div>
               ) : (
-                <div className="w-24">
-                  <div className="w-full bg-gray-200 rounded-full h-1.5">
+                <div className="w-20 shrink-0">
+                  <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
                     <div
                       className="bg-primary h-1.5 rounded-full transition-all"
                       style={{ width: `${f.progress}%` }}
-                    ></div>
+                    />
                   </div>
                 </div>
               )}
@@ -265,18 +276,16 @@ export function FileUpload({
       )}
 
       {hasErrors && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3">
-          <AlertCircle className="h-4 w-4 text-red-600 mr-2" />
-          <span className="text-sm text-red-700">Some files failed to upload</span>
+        <div className="flex items-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs font-medium text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          <span>Some files failed to upload. Please check the errors above.</span>
         </div>
       )}
 
-      {successFiles.length > 0 && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-3">
-          <CheckCircle className="h-4 w-4 text-green-600 mr-2" />
-          <span className="text-sm text-green-700">
-            {successFiles.length} file(s) uploaded successfully
-          </span>
+      {successFiles.length > 0 && !hasErrors && (
+        <div className="flex items-center gap-2 rounded-xl border border-success/30 bg-success/10 px-3.5 py-2.5 text-xs font-medium text-success">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successFiles.length} file(s) uploaded successfully.</span>
         </div>
       )}
     </div>

@@ -198,11 +198,11 @@ export default function CompaniesPage() {
 
   const statusColor = (status: string) => {
     switch (status) {
-      case 'ACTIVE': return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-      case 'PENDING': return 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
-      case 'REJECTED': return 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
-      case 'SUSPENDED': return 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300'
-      default: return 'bg-zinc-500/15 text-zinc-700 dark:text-zinc-300'
+      case 'ACTIVE': return 'bg-success/12 text-success border border-success/25'
+      case 'PENDING': return 'bg-warning/15 text-warning border border-warning/30'
+      case 'REJECTED': return 'bg-destructive/12 text-destructive border border-destructive/25'
+      case 'SUSPENDED': return 'bg-muted text-muted-foreground border border-border'
+      default: return 'bg-muted text-muted-foreground border border-border'
     }
   }
 
@@ -308,10 +308,10 @@ export default function CompaniesPage() {
                     </td>
                     <td className="p-3.5">
                       <span
-                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                        className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
                           company.type === 'BUYER'
-                            ? 'bg-blue-500/15 text-blue-700 dark:text-blue-400'
-                            : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-400'
+                            ? 'bg-info/12 text-info border-info/25'
+                            : 'bg-primary/10 text-primary border-primary/25'
                         }`}
                       >
                         {company.type}
@@ -549,8 +549,8 @@ export default function CompaniesPage() {
           </DialogHeader>
 
           {selectedCompany?.status === 'ACTIVE' && (
-            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-300">
-              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+            <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 flex items-start gap-2 text-xs text-foreground">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
               <span>Changing Name or TIN requires a new admin verification review.</span>
             </div>
           )}

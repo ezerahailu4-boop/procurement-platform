@@ -119,10 +119,12 @@ export default function SupplierPage() {
 
   if (isSupplier === false) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-muted px-4">
+      <div className="flex min-h-[380px] items-center justify-center px-4">
         <Card className="w-full max-w-md text-center">
           <CardHeader>
-            <AlertTriangle className="h-12 w-12 text-yellow-500 mx-auto mb-4" />
+            <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-warning/15 text-warning">
+              <AlertTriangle className="h-6 w-6" />
+            </div>
             <CardTitle>Not a Supplier Account</CardTitle>
             <CardDescription>
               This page is only available for supplier companies. Your company is registered as a buyer.
@@ -153,7 +155,7 @@ export default function SupplierPage() {
         </Button>
       </div>
 
-      <Card className="w-full md:w-[600px]">
+      <Card className="w-full max-w-2xl">
         <CardHeader>
           <CardTitle>Company Details</CardTitle>
         </CardHeader>
@@ -187,6 +189,7 @@ export default function SupplierPage() {
             <div className="grid grid-cols-2 gap-2">
               {categories.map((cat) => (
                 <button
+                  type="button"
                   key={cat.id}
                   onClick={() => {
                     const isSelected = formData.categoryIds.includes(cat.id)
@@ -197,10 +200,10 @@ export default function SupplierPage() {
                         : [...formData.categoryIds, cat.id],
                     })
                   }}
-                  className={`flex items-center justify-between p-3 rounded border text-sm transition-colors ${
+                  className={`flex items-center justify-between p-3 rounded-xl border text-sm font-medium transition-all ${
                     formData.categoryIds.includes(cat.id)
-                      ? 'bg-primary text-primary-foreground border-primary'
-                      : 'bg-background text-muted-foreground border-input hover:bg-muted'
+                      ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                      : 'bg-background text-muted-foreground border-input hover:border-foreground/25 hover:bg-accent/50 hover:text-foreground'
                   }`}
                 >
                   <span>{cat.name}</span>

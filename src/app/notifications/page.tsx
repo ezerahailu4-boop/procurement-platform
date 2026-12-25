@@ -165,10 +165,10 @@ export default function NotificationsPage() {
                         </span>
                         {n.telegramStatus !== 'SKIPPED' && (
                           <span
-                            className={`rounded-md px-2 py-0.5 text-[10px] font-semibold ${
+                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
                               n.telegramStatus === 'SENT'
-                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                                : 'bg-rose-500/15 text-rose-700 dark:text-rose-400'
+                                ? 'bg-success/12 text-success border-success/25'
+                                : 'bg-destructive/12 text-destructive border-destructive/25'
                             }`}
                           >
                             TG: {n.telegramStatus} ({n.telegramAttempts} try)
@@ -232,7 +232,7 @@ export default function NotificationsPage() {
                         const ChannelIcon = CHANNEL_LABELS[log.channel]?.icon || Globe
                         return (
                           <tr key={log.id} className="border-b last:border-0 hover:bg-muted/40">
-                            <td className="p-3.5 whitespace-nowrap">
+                            <td className="p-3.5 whitespace-nowrap tabular-nums">
                               <div className="font-medium text-xs">
                                 {new Date(log.createdAt).toLocaleDateString()}
                               </div>

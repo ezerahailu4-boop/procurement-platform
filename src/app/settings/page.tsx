@@ -188,20 +188,20 @@ export default function SettingsPage() {
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
-        className="w-full max-w-2xl"
+        className="w-full max-w-3xl"
       >
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="profile" className="text-sm">
-            <User className="h-4 w-4 mr-2" /> Profile
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1 gap-1">
+          <TabsTrigger value="profile" className="text-sm gap-1.5">
+            <User className="h-4 w-4" /> Profile
           </TabsTrigger>
-          <TabsTrigger value="security" className="text-sm">
-            <ShieldAlert className="h-4 w-4 mr-2" /> Security
+          <TabsTrigger value="security" className="text-sm gap-1.5">
+            <ShieldAlert className="h-4 w-4" /> Security
           </TabsTrigger>
-          <TabsTrigger value="telegram" className="text-sm">
-            <PhoneIcon className="h-4 w-4 mr-2" /> Telegram
+          <TabsTrigger value="telegram" className="text-sm gap-1.5">
+            <PhoneIcon className="h-4 w-4" /> Telegram
           </TabsTrigger>
-          <TabsTrigger value="company" className="text-sm">
-            <Building2 className="h-4 w-4 mr-2" /> Company
+          <TabsTrigger value="company" className="text-sm gap-1.5">
+            <Building2 className="h-4 w-4" /> Company
           </TabsTrigger>
         </TabsList>
 
@@ -260,7 +260,7 @@ export default function SettingsPage() {
               <CardTitle>Change Password</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={passwordForm.handleSubmit(handlePasswordChange)}>
+              <form onSubmit={passwordForm.handleSubmit(handlePasswordChange)} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Current password</Label>
@@ -309,7 +309,7 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <form onSubmit={pinForm.handleSubmit(handlePinChange)}>
+              <form onSubmit={pinForm.handleSubmit(handlePinChange)} className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>Current PIN</Label>
@@ -412,15 +412,17 @@ export default function SettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-4 rounded-lg border bg-background">
+              <div className="flex items-center justify-between p-4 rounded-xl border bg-background">
                 <div>
                   <h3 className="font-medium">{user?.fullName}</h3>
                   <p className="text-sm text-muted-foreground">
                     {user?.telegramLinked ? 'Connected to Telegram' : 'Not connected'}
                   </p>
                 </div>
-                <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-                  user?.telegramLinked ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'
+                <span className={`px-3 py-1 rounded-full border text-xs font-semibold ${
+                  user?.telegramLinked
+                    ? 'bg-success/12 text-success border-success/25'
+                    : 'bg-muted text-muted-foreground border-border'
                 }`}>
                   {user?.telegramLinked ? 'Linked' : 'Not Linked'}
                 </span>
@@ -449,14 +451,14 @@ export default function SettingsPage() {
               </div>
 
               {!user?.telegramLinked && (
-                <div className="rounded-lg border border-info/20 bg-info/5 p-4">
+                <div className="rounded-xl border border-info/30 bg-info/10 p-4">
                   <div className="flex items-start gap-3">
-                    <div className="h-6 w-6 rounded-full bg-info flex items-center justify-center text-info-foreground">
-                      <i>🤖</i>
+                    <div className="h-8 w-8 rounded-lg bg-info text-info-foreground flex items-center justify-center shrink-0">
+                      <CheckCircle2 className="h-4 w-4" />
                     </div>
                     <div>
-                      <p className="font-medium">Not linked yet</p>
-                      <p className="text-sm text-muted-foreground">
+                      <p className="text-sm font-semibold text-foreground">Not linked yet</p>
+                      <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">
                         Open the Telegram bot <a href="https://t.me/tafprocurementbot" className="text-info underline font-medium">@tafprocurementbot</a>, then generate a code here and send it to the bot.
                         The code works once and does not expire until used.
                       </p>

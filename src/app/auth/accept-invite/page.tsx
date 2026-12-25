@@ -138,7 +138,7 @@ function AcceptInviteForm() {
     return (
       <Card className="w-full max-w-[480px] rounded-2xl shadow-sm">
         <CardHeader className="text-center">
-          <div className="mx-auto mb-2 h-12 w-12 rounded-2xl bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+          <div className="mx-auto mb-2 h-12 w-12 rounded-2xl bg-success/15 text-success flex items-center justify-center">
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <CardTitle>Account Activated!</CardTitle>
@@ -228,7 +228,7 @@ function AcceptInviteForm() {
                 onUpload={(result) => setSignatureImageUrl(result.url)}
               />
               {signatureImageUrl && (
-                <p className="text-xs text-emerald-600 inline-flex items-center gap-1">
+                <p className="text-xs text-success inline-flex items-center gap-1">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   Signature uploaded (stored privately)
                 </p>
@@ -255,7 +255,8 @@ function AcceptInviteForm() {
 
           <Button
             type="submit"
-            className="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold"
+            variant="brand"
+            className="w-full h-11 font-semibold"
             disabled={submitting}
           >
             {submitting ? 'Activating...' : 'Activate account'}

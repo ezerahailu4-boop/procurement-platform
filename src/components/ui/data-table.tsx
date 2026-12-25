@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react'
 import {
   Table,
   TableBody,
@@ -9,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { Button } from '@/components/ui/button'
 
 export interface DataTableProps<T> {
   columns: { key: string; label: string }[]
@@ -27,57 +29,84 @@ export function DataTable<T extends Record<string, unknown>>({
 }: DataTableProps<T>) {
   const [sortedBy, setSortedBy] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null)
 
+  const toggleSort = (key: string) => {
+    setSortedBy((prev) =>
+      prev?.key === key
+        ? { key, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+        : { key, dir: 'asc' }
+    )
+  }
+
   const sortedData = [...data].sort((a, b) => {
     if (!sortedBy) return 0
-    const aVal = a[sortedBy.key] as unknown as string | number
-    const bVal = b[sortedBy.key] as unknown as string | number
+    const aVal = a[sortedBy.key] as string | number | null | undefined
+    const bVal = b[sortedBy.key] as string | number | null | undefined
+    if (aVal == null && bVal == null) return 0
+    if (aVal == null) return 1
+    if (bVal == null) return -1
     if (aVal < bVal) return sortedBy.dir === 'asc' ? -1 : 1
     if (aVal > bVal) return sortedBy.dir === 'asc' ? 1 : -1
     return 0
   })
 
   if (data.length === 0) {
-    return <div className="text-center py-4 text-muted-foreground">{emptyMessage}</div>
+    return (
+      <div className="rounded-2xl border border-dashed py-10 text-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </div>
+    )
   }
 
   return (
-    <div className="rounded-xl border">
+    <div className="overflow-hidden rounded-2xl border bg-card shadow-sm">
       <Table>
         <TableHeader>
-          <TableRow>
-            {columns.map((col) => (
-              <TableHead key={col.key} className="cursor-pointer hover:bg-accent" onClick={() => {
-                if (sortedBy?.key === col.key) {
-                  setSortedBy({ key: col.key, dir: sortedBy.dir === 'asc' ? 'desc' : 'asc' })
-                } else {
-                  setSortedBy({ key: col.key, dir: 'asc' })
-                }
-              }}>
-                {col.label}
-              </TableHead>
-            ))}
-            {actions && <TableHead>Actions</TableHead>}
+          <TableRow className="hover:bg-transparent">
+            {columns.map((col) => {
+              const isActive = sortedBy?.key === col.key
+              const SortIcon = !isActive
+                ? ArrowUpDown
+                : sortedBy.dir === 'asc'
+                  ? ArrowUp
+                  : ArrowDown
+              return (
+                <TableHead key={col.key}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSort(col.key)}
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    <span>{col.label}</span>
+                    <SortIcon className={`h-3.5 w-3.5 ${isActive ? 'text-primary' : 'opacity-50'}`} />
+                  </button>
+                </TableHead>
+              )
+            })}
+            {actions && <TableHead className="text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
           {sortedData.map((row, i) => (
             <TableRow key={i}>
               {columns.map((col) => (
-                <TableCell key={col.key}>
+                <TableCell key={col.key} className="tabular-nums">
                   {String(row[col.key] ?? '')}
                 </TableCell>
               ))}
               {actions && (
                 <TableCell>
-                  <div className="flex gap-2">
+                  <div className="flex justify-end gap-1.5">
                     {actions.map((action) => (
-                      <button
+                      <Button
                         key={action.value}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 rounded-lg px-2.5 text-xs"
                         onClick={() => onRowAction?.(action.value, row)}
-                        className="text-xs px-2 py-1 rounded border border-input hover:bg-accent"
                       >
                         {action.label}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 </TableCell>

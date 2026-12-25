@@ -62,7 +62,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-background">
       {/* Left Brand Panel */}
-      <div className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-900 p-12 text-white">
+      <div className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-brand-panel p-12 text-white">
         <div className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
         <div className="absolute -left-24 bottom-0 h-80 w-80 rounded-full bg-indigo-400/20 blur-3xl pointer-events-none" />
 
@@ -105,7 +105,7 @@ export default function LoginPage() {
       <div className="flex flex-col items-center justify-center px-4 py-12 relative">
         <div className="w-full max-w-[400px] space-y-6">
           <Link href="/" className="flex lg:hidden items-center justify-center gap-2 no-underline hover:no-underline mb-4">
-            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center">
+            <div className="h-9 w-9 rounded-xl bg-brand-gradient text-white flex items-center justify-center">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <span className="font-bold text-lg tracking-tight text-foreground">TAF Procurement</span>
@@ -155,8 +155,9 @@ export default function LoginPage() {
 
               <Button
                 type="submit"
+                variant="brand"
                 disabled={submitting}
-                className="w-full h-11 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white hover:opacity-95 shadow-sm shadow-blue-600/20 font-semibold gap-2"
+                className="w-full h-11 font-semibold gap-2"
               >
                 {submitting ? (
                   <>
