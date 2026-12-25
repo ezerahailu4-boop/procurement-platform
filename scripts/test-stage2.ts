@@ -251,10 +251,32 @@ test('Notifications and activity logs never leak PINs or quotation prices', () =
   for (const b of notifBlocks) {
     assert.doesNotMatch(b, /unitPrice|totals\.total|data\.pin/)
   }
-  const signNotifs = [...signRoute.matchAll(/notifyCompanyAdmins\([\s\S]*?\}\)/g)].map((m) => m[0])
+  const signNotifs = [...signRoute.matchAll(/notifyCompany(?:Admins|Users)\([\s\S]*?\}\)/g)].map((m) => m[0])
   for (const b of signNotifs) {
     assert.doesNotMatch(b, /data\.pin|unitPrice/)
   }
+})
+
+test('Notification routing, RBAC, RFQ copy & PDF logo rules enforced', () => {
+  const root = resolve(process.cwd())
+  const cronRoute = readFileSync(resolve(root, 'src/app/api/cron/stage2-deadlines/route.ts'), 'utf8')
+  const signRoute = readFileSync(resolve(root, 'src/app/api/rfqs/sign/route.ts'), 'utf8')
+  const rfqCreate = readFileSync(resolve(root, 'src/app/api/rfqs/route.ts'), 'utf8')
+  const rfqUpdate = readFileSync(resolve(root, 'src/app/api/rfqs/[id]/route.ts'), 'utf8')
+  const rfqNewPage = readFileSync(resolve(root, 'src/app/rfqs/new/page.tsx'), 'utf8')
+  const pdfLib = readFileSync(resolve(root, 'src/lib/pdf.ts'), 'utf8')
+  const quotesRoute = readFileSync(resolve(root, 'src/app/api/quotations/route.ts'), 'utf8')
+
+  assert.match(cronRoute, /roles:\s*\['SELECTOR',\s*'SIGNER'\]/)
+  assert.match(cronRoute, /userIds:\s*\[rfq\.createdBy\]/)
+  assert.match(signRoute, /userIds:\s*\[rfq\.createdBy\]/)
+  assert.match(rfqCreate, /PURCHASER/)
+  assert.match(rfqUpdate, /PURCHASER/)
+  assert.match(quotesRoute, /user\.role === 'VIEWER'/)
+  assert.match(rfqNewPage, /if \(r\.attachmentFile\) setAttachmentUrl\(r\.attachmentFile\)/)
+  assert.match(rfqNewPage, /new Date\(r\.deadline\)\.getTime\(\) > Date\.now\(\)/)
+  assert.match(pdfLib, /taf-mark\.png/)
+  assert.match(pdfLib, /Free delivery/)
 })
 
 console.log(`\nAll ${passed} Stage 2 tests passed!`)

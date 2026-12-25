@@ -129,6 +129,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (!user || user.company.type !== 'SUPPLIER') {
         return NextResponse.json({ error: 'Only supplier companies can submit quotations.' }, { status: 403 })
       }
+      if (user.role === 'VIEWER') {
+        return NextResponse.json({ error: 'View-only users cannot submit or modify quotations.' }, { status: 403 })
+      }
       if (user.company.status !== 'ACTIVE') {
         return NextResponse.json({ error: 'Your company must be Active to submit quotations.' }, { status: 403 })
       }

@@ -153,6 +153,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       if (company.type !== 'BUYER' && !isPlatformAdmin(user)) {
         return NextResponse.json({ error: 'Only buying companies can create RFQs.' }, { status: 403 })
       }
+      const canCreate =
+        user.role === 'PURCHASER' ||
+        user.role === 'COMPANY_ADMIN' ||
+        isPlatformAdmin(user) ||
+        user.permissions.includes('PURCHASER')
+      if (!canCreate) {
+        return NextResponse.json({ error: 'Only purchasers or company admins can create RFQs.' }, { status: 403 })
+      }
       if (isLicenceExpired(company.tradeLicenceExpiry)) {
         return NextResponse.json(
           { error: 'Your trade licence has expired. Renew it before creating new RFQs.' },

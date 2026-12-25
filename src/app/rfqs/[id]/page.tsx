@@ -383,9 +383,14 @@ function RfqDetailInner() {
                   <CalendarClock className="h-4 w-4" /> Set Deadline
                 </Button>
               )}
-              {(rfq.status === 'DRAFT' || rfq.status === 'REJECTED') && (
+              {rfq.status === 'DRAFT' && (
                 <Button variant="brand" size="sm" disabled={busyAction} onClick={() => buyerPatch({ action: 'send_for_signature' })} className="gap-1.5">
                   <Send className="h-4 w-4" /> Send for Signature
+                </Button>
+              )}
+              {rfq.status === 'REJECTED' && (
+                <Button variant="brand" size="sm" onClick={openEditDialog} className="gap-1.5">
+                  <Pencil className="h-4 w-4" /> Revise as Draft
                 </Button>
               )}
               {rfq.status === 'WAITING_SIGNATURE' && (

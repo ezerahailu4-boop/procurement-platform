@@ -168,3 +168,49 @@ export async function notifyCompanyRole({
     )
   )
 }
+
+/** Notify deduplicated active users matching any of the given roles/permissions and/or explicit userIds */
+export async function notifyCompanyUsers({
+  companyId,
+  roles = [],
+  userIds = [],
+  type,
+  title,
+  message,
+}: {
+  companyId: string
+  roles?: string[]
+  userIds?: string[]
+  type: NotificationType
+  title: string
+  message: string
+}) {
+  const orConditions: Record<string, unknown>[] = []
+  for (const role of roles) {
+    orConditions.push({ role })
+    orConditions.push({ permissions: { contains: role } })
+  }
+  const cleanIds = userIds.filter(Boolean)
+  if (cleanIds.length > 0) {
+    orConditions.push({ id: { in: cleanIds } })
+  }
+  if (orConditions.length === 0) return
+
+  const users = await prisma.user.findMany({
+    where: { companyId, status: 'ACTIVE', OR: orConditions },
+    select: { id: true, telegramLinked: true, telegramChatId: true },
+  })
+
+  await Promise.all(
+    users.map((u) =>
+      createNotification({
+        companyId,
+        userId: u.id,
+        type,
+        title,
+        message,
+        telegramChatId: u.telegramLinked ? u.telegramChatId : null,
+      }).catch((err) => console.error('Failed to notify company user:', err))
+    )
+  )
+}

@@ -378,7 +378,7 @@ export default function ProductsCatalogPage() {
                     </span>
                     {p.priceExpired && (
                       <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/90 text-destructive-foreground px-2 py-0.5 text-[10px] font-semibold">
-                        <AlertTriangle className="h-3 w-3" /> Price expired
+                        <AlertTriangle className="h-3 w-3" /> Price expired {new Date(p.validUntil).toLocaleDateString()}
                       </span>
                     )}
                   </div>

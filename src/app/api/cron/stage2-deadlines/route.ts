@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { isLicenceExpiringSoon } from '@/lib/stage2-rules'
-import { notifyCompanyAdmins, notifyCompanyRole, notifyPlatformAdmins } from '@/lib/notifications'
+import { notifyCompanyAdmins, notifyCompanyRole, notifyCompanyUsers, notifyPlatformAdmins } from '@/lib/notifications'
 
 // GET /api/cron/stage2-deadlines
 // - Transitions overdue OPEN RFQs -> EVALUATING (has quotes) or NO_QUOTES
@@ -33,6 +33,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       number: true,
       title: true,
       companyId: true,
+      createdBy: true,
       round: true,
     },
   })
@@ -45,8 +46,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     await prisma.rfq.update({ where: { id: rfq.id }, data: { status: nextStatus } })
     transitioned++
 
-    await notifyCompanyAdmins({
+    // Per Stage 2 spec: Deadline passed notifies Purchaser, Selector, Signers (never includes prices!)
+    await notifyCompanyUsers({
       companyId: rfq.companyId,
+      roles: ['SELECTOR', 'SIGNER'],
+      userIds: [rfq.createdBy],
       type: 'SYSTEM',
       title: 'RFQ Deadline Passed',
       message: `${rfq.number} (${rfq.title}) closed with ${count} submitted quotation(s).`,

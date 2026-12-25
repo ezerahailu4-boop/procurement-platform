@@ -1,3 +1,6 @@
+import { readFile } from 'fs/promises'
+import { existsSync } from 'fs'
+import { resolve } from 'path'
 import { PDFDocument, StandardFonts, rgb, type PDFImage } from 'pdf-lib'
 import { loadStoredFileBytes } from '@/lib/stage2-storage'
 import { formatAddisDateTime, formatEtb } from '@/lib/stage2-rules'
@@ -78,9 +81,22 @@ export async function generateRfqPdf(params: {
 
   drawTafStripe(page, width, height - 4)
 
-  // Header
-  page.drawText('TAF PROCUREMENT', { x: 40, y: height - 42, size: 10, font: bold, color: ORANGE })
-  page.drawText('REQUEST FOR QUOTATION', { x: 40, y: height - 64, size: 19, font: bold, color: INK })
+  // Header with TAF logo
+  let brandX = 40
+  try {
+    const logoPath = resolve(process.cwd(), 'public', 'taf-mark.png')
+    if (existsSync(logoPath)) {
+      const logoBytes = await readFile(logoPath)
+      const tafImg = await doc.embedPng(logoBytes)
+      const dims = tafImg.scaleToFit(42, 42)
+      page.drawImage(tafImg, { x: 40, y: height - 68, width: dims.width, height: dims.height })
+      brandX = 92
+    }
+  } catch {
+    // Non-fatal fallback to text branding
+  }
+  page.drawText('TAF PROCUREMENT', { x: brandX, y: height - 42, size: 10, font: bold, color: ORANGE })
+  page.drawText('REQUEST FOR QUOTATION', { x: brandX, y: height - 64, size: 18, font: bold, color: INK })
   page.drawText(safeText(params.number), { x: 420, y: height - 56, size: 14, font: bold, color: INK })
   page.drawText(`Status: ${safeText(params.status)}`, { x: 420, y: height - 72, size: 9, font, color: MUTED })
 

@@ -6,7 +6,7 @@ import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqSignBatchSchema } from '@/lib/stage2-validations'
 import { snapshotStoredImage, findEligibleSuppliers } from '@/lib/stage2-storage'
 import { isDeadlinePassed } from '@/lib/stage2-rules'
-import { notifyCompanyAdmins } from '@/lib/notifications'
+import { notifyCompanyAdmins, notifyCompanyUsers } from '@/lib/notifications'
 
 const MAX_PIN_ATTEMPTS = 5
 const LOCK_MINUTES = 15
@@ -153,8 +153,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
               ipAddress,
             })
 
-            await notifyCompanyAdmins({
+            // Per Stage 2 spec: RFQ rejected notifies Purchaser (plus company admin)
+            await notifyCompanyUsers({
               companyId: rfq.companyId,
+              roles: ['COMPANY_ADMIN'],
+              userIds: [rfq.createdBy],
               type: 'SYSTEM',
               title: 'RFQ Rejected by Signer',
               message: `${rfq.number} (${rfq.title}) was rejected. Reason: ${data.reason?.trim()}`,

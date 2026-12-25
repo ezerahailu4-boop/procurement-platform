@@ -151,6 +151,14 @@ export async function PATCH(
       if (rfq.companyId !== user.companyId && !isPlatformAdmin(user)) {
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
+      const canManageRfq =
+        user.role === 'PURCHASER' ||
+        user.role === 'COMPANY_ADMIN' ||
+        isPlatformAdmin(user) ||
+        user.permissions.includes('PURCHASER')
+      if (!canManageRfq) {
+        return NextResponse.json({ error: 'Only purchasers or company admins can modify RFQs.' }, { status: 403 })
+      }
 
       const body = await req.json()
       const action = String(body.action || 'edit')

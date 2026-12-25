@@ -104,7 +104,7 @@ function NewRfqFormInner() {
       .catch(() => {})
   }, [productId, qtyParam])
 
-  // Pre-fill from copyFrom RFQ
+  // Pre-fill from copyFrom RFQ (copies title, category, items, attachment, delivery; keeps deadline only if still in future)
   useEffect(() => {
     if (!copyFrom) return
     fetch(`/api/rfqs/${encodeURIComponent(copyFrom)}`)
@@ -115,6 +115,11 @@ function NewRfqFormInner() {
         setCategoryId(r.category?.id || '')
         setDeliveryNeeded(Boolean(r.deliveryNeeded))
         setDeliveryLocation(r.deliveryLocation || '')
+        if (r.attachmentFile) setAttachmentUrl(r.attachmentFile)
+        if (r.deadline && new Date(r.deadline).getTime() > Date.now()) {
+          const eat = new Date(new Date(r.deadline).getTime() + 3 * 60 * 60 * 1000)
+          setDeadlineLocal(eat.toISOString().slice(0, 16))
+        }
         setItems(
           (r.items || []).map((it: { description: string; quantity: number; unit: { id: string } }) => ({
             description: it.description,
