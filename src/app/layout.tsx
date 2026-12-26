@@ -10,9 +10,31 @@ const plusJakarta = Plus_Jakarta_Sans({
   variable: '--font-display',
 })
 
+const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://procurement-platform-blush.vercel.app'
+
 export const metadata: Metadata = {
-  title: 'TAF Procurement Platform',
-  description: 'Verified B2B procurement platform connecting buyers with manufacturers and wholesalers',
+  metadataBase: new URL(APP_URL),
+  title: {
+    default: 'TAF Procurement Platform — Verified B2B Procurement',
+    template: '%s | TAF Procurement',
+  },
+  description:
+    'Verified B2B procurement platform connecting buyers with manufacturers and wholesalers — product catalogs, PIN-signed RFQs, sealed quotations, and Telegram alerts.',
+  openGraph: {
+    type: 'website',
+    locale: 'en_US',
+    url: APP_URL,
+    siteName: 'TAF Procurement',
+    title: 'TAF Procurement Platform — Verified B2B Procurement',
+    description:
+      'Onboard verified buyers and suppliers with trade licence checks, PIN-signed RFQs, sealed quotations, and instant Telegram updates.',
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'TAF Procurement Platform',
+    description:
+      'Verified B2B procurement with product catalogs, PIN-signed RFQs, sealed quotations, and Telegram alerts.',
+  },
 }
 
 const THEME_INIT_SCRIPT = `

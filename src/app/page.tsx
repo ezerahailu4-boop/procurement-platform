@@ -456,7 +456,16 @@ export default function HomePage() {
       <footer className="border-t border-border/80 bg-card">
         <div className="container mx-auto max-w-6xl px-4 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <TafLogo size={28} showWordmark />
-          <div className="flex items-center gap-6 font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-6 font-medium">
+            <Link href="/terms" className="text-muted-foreground hover:text-foreground no-underline hover:no-underline">
+              Terms
+            </Link>
+            <Link href="/privacy" className="text-muted-foreground hover:text-foreground no-underline hover:no-underline">
+              Privacy
+            </Link>
+            <Link href="/contact" className="text-muted-foreground hover:text-foreground no-underline hover:no-underline">
+              Contact
+            </Link>
             <Link href="/auth/login" className="text-muted-foreground hover:text-foreground no-underline hover:no-underline">
               Sign in
             </Link>

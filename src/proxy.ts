@@ -6,6 +6,12 @@ const COOKIE_NAME = process.env.COOKIE_NAME || 'pp_session'
 const PUBLIC_EXACT_PATHS = new Set([
   '/',
   '/tma',
+  '/terms',
+  '/privacy',
+  '/contact',
+  '/robots.txt',
+  '/sitemap.xml',
+  '/opengraph-image',
   '/auth/login',
   '/auth/register',
   '/auth/forgot-password',

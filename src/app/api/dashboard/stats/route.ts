@@ -38,6 +38,9 @@ export async function GET(): Promise<NextResponse> {
       },
     })
   } catch (error) {
+    if ((error as { digest?: string })?.digest === 'HANGING_PROMISE_REJECTION') {
+      throw error
+    }
     console.error('Dashboard stats error:', error)
     return NextResponse.json(
       { error: 'Something went wrong. Try again.' },

@@ -34,6 +34,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json(logs)
   } catch (error) {
+    if ((error as { digest?: string })?.digest === 'HANGING_PROMISE_REJECTION') {
+      throw error
+    }
     console.error('Activity logs error:', error)
     return NextResponse.json(
       { error: 'Something went wrong. Try again.' },

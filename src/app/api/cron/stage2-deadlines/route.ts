@@ -1,21 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { isLicenceExpiringSoon } from '@/lib/stage2-rules'
 import { notifyCompanyAdmins, notifyCompanyRole, notifyPlatformAdmins } from '@/lib/notifications'
 import { closeOverdueRfqs } from '@/lib/stage2-storage'
 
 // GET /api/cron/stage2-deadlines
+// Fail closed: requires Vercel Cron Bearer CRON_SECRET OR an authenticated PLATFORM_ADMIN session.
 // - Transitions overdue OPEN RFQs -> EVALUATING (has quotes) or NO_QUOTES
 // - Notifies buyers/signers/selectors when deadline passed (never includes prices!)
 // - Sends 24h reminders for unsigned RFQs and suppliers who haven't quoted
 // - Warns companies & platform admins 30 days before trade licence expiry
 export async function GET(req: NextRequest): Promise<NextResponse> {
   const secret = process.env.CRON_SECRET
-  if (secret) {
-    const auth = req.headers.get('authorization')
-    if (auth !== `Bearer ${secret}`) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const auth = req.headers.get('authorization')
+
+  let authorized = false
+  if (secret && auth === `Bearer ${secret}`) {
+    authorized = true
+  } else {
+    const user = await getSessionUser()
+    if (user && isPlatformAdmin(user)) {
+      authorized = true
     }
+  }
+  if (!authorized) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
   const now = new Date()
