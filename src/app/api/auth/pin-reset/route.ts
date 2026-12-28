@@ -5,7 +5,9 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, verifyPassword, hashPin } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { pinResetRequestSchema, pinResetConfirmSchema } from '@/lib/validations'
-import { sendEmail } from '@/lib/email'
+import { isEmailConfigured, sendEmail } from '@/lib/email'
+import { sendTelegramNotificationWithRetry } from '@/lib/telegram'
+import { createNotification } from '@/lib/notifications'
 
 function escapeHtml(v: string): string {
   return v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -50,32 +52,71 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ipAddress: getClientIP(req),
     })
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/+$/, '')
     const resetUrl = `${appUrl}/settings?pinResetToken=${token}`
 
-    let emailSent = true
-    try {
-      await sendEmail({
-        to: dbUser.email,
-        subject: 'Reset your 6-digit PIN',
-        html: `
-          <h2>PIN Reset Request</h2>
-          <p>Hi ${escapeHtml(dbUser.fullName)},</p>
-          <p>Click the button below to set a new 6-digit PIN. This link expires in 1 hour.</p>
-          <p><a href="${escapeHtml(resetUrl)}" style="background:#2563eb;color:#fff;padding:12px 24px;text-decoration:none;border-radius:8px;display:inline-block;">Reset PIN</a></p>
-        `,
-        text: `Hi ${dbUser.fullName}, reset your 6-digit PIN here (valid 1 hour): ${resetUrl}`,
+    const channels: string[] = []
+    let emailSent = false
+    let telegramSent = false
+
+    // 1. Send via Telegram if linked (instant, zero-cost one-click link)
+    if (dbUser.telegramLinked && dbUser.telegramChatId) {
+      const tg = await sendTelegramNotificationWithRetry({
+        chatId: dbUser.telegramChatId,
+        text:
+          `<b>PIN Reset Request</b>\n\n` +
+          `Open this link within 1 hour to set a new 6-digit PIN:\n${resetUrl}\n\n` +
+          `If you did not request this, change your password right away.`,
       })
-    } catch (err) {
-      emailSent = false
-      console.error('Failed to send PIN reset email:', err)
+      if (tg.sent) {
+        telegramSent = true
+        channels.push('Telegram')
+      }
+    }
+
+    // 2. Send TAF-branded email link
+    if (isEmailConfigured()) {
+      try {
+        await sendEmail({
+          to: dbUser.email,
+          subject: 'Reset your 6-digit TAF Procurement PIN',
+          html: `
+            <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;border:1px solid #e4ded5;border-radius:12px;overflow:hidden;background:#ffffff;color:#221b17;">
+              <div style="height:4px;background:linear-gradient(90deg,#15803d 0%,#15803d 22%,#d9a006 22%,#d9a006 42%,#b91c1c 42%,#b91c1c 64%,#e65a0e 64%,#f68221 100%);"></div>
+              <div style="padding:24px 28px;">
+                <div style="font-size:15px;font-weight:800;margin-bottom:12px;">TAF <span style="color:#e65a0e;">Procurement</span></div>
+                <h2 style="margin:0 0 12px 0;font-size:20px;">PIN Reset Request</h2>
+                <p style="font-size:14px;line-height:1.6;color:#4a3f38;">Hi ${escapeHtml(dbUser.fullName)},</p>
+                <p style="font-size:14px;line-height:1.6;color:#4a3f38;">Click the button below to set a new 6-digit signing PIN. This link expires in 1 hour.</p>
+                <p style="margin:22px 0;"><a href="${escapeHtml(resetUrl)}" style="background:#e65a0e;color:#ffffff;padding:12px 24px;text-decoration:none;border-radius:8px;font-weight:600;display:inline-block;">Reset 6-Digit PIN</a></p>
+                <p style="font-size:12px;color:#7a6f66;">If you did not request this, change your password immediately.</p>
+              </div>
+            </div>
+          `,
+          text: `Hi ${dbUser.fullName}, reset your 6-digit PIN here (valid 1 hour): ${resetUrl}`,
+        })
+        emailSent = true
+        channels.push('Email')
+      } catch (err) {
+        console.error('Failed to send PIN reset email:', err)
+      }
+    }
+
+    if (!emailSent && !telegramSent) {
+      return NextResponse.json(
+        {
+          error:
+            'Could not send PIN reset link. Email delivery is not configured and Telegram is not linked on your account.',
+        },
+        { status: 503 }
+      )
     }
 
     return NextResponse.json({
-      message: emailSent
-        ? 'PIN reset link sent to your email.'
-        : 'PIN reset link generated, but SMTP email delivery is not configured yet.',
+      message: `PIN reset link sent via ${channels.join(' & ')}. Click the link to jump straight to setting your new PIN.`,
       emailSent,
+      telegramSent,
+      channel: channels.join(' & '),
     })
   } catch (error) {
     if (error instanceof z.ZodError) {
@@ -111,7 +152,13 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
 
     await prisma.user.update({
       where: { id: user.id },
-      data: { pinHash, pinResetToken: null, pinResetExpires: null },
+      data: {
+        pinHash,
+        pinResetToken: null,
+        pinResetExpires: null,
+        pinFailedAttempts: 0,
+        pinLockedUntil: null,
+      },
     })
 
     await logActivity({
@@ -123,6 +170,14 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
+
+    await createNotification({
+      companyId: user.companyId,
+      userId: user.id,
+      type: 'SECURITY',
+      title: 'Signing PIN Reset',
+      message: 'Your 6-digit signing PIN was just reset and any lockout was cleared.',
+    }).catch(() => {})
 
     return NextResponse.json({ message: 'PIN reset successfully' })
   } catch (error) {

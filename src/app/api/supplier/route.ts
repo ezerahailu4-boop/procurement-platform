@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { supplierProfileSchema } from '@/lib/validations'
+import { enrollSupplierInOpenRfqs } from '@/lib/stage2-storage'
 
 // GET /api/supplier - get supplier profile
 export async function GET(): Promise<NextResponse> {
@@ -103,9 +104,19 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         ipAddress: getClientIP(req),
       })
 
+      // Enroll supplier (even with 0 posted products) into open matching RFQs
+      const matchedOpenRfqs = await enrollSupplierInOpenRfqs(
+        sessionUser.companyId,
+        data.categoryIds
+      ).catch(() => 0)
+
       return NextResponse.json({
-        message: 'Supplier profile saved',
+        message:
+          matchedOpenRfqs > 0
+            ? `Supplier profile saved. You were invited to ${matchedOpenRfqs} open RFQ(s) in your categories.`
+            : 'Supplier profile saved',
         profile,
+        matchedOpenRfqs,
       })
     } catch (error) {
       if (error instanceof z.ZodError) {

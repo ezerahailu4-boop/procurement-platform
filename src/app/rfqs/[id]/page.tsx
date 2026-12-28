@@ -19,6 +19,7 @@ import { Skeleton } from '@/components/affectui/shimmer-loader'
 import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
 import { CopyButton } from '@/components/ui/copy-button'
 import { PinOtpInput } from '@/components/ui/pin-otp-input'
+import { FileUpload } from '@/components/upload/file-upload'
 import { useToast } from '@/components/ui/toaster'
 import {
   RFQ_STATUS_BADGE,
@@ -145,6 +146,7 @@ function RfqDetailInner() {
   const [editDeadlineLocal, setEditDeadlineLocal] = useState('')
   const [editDeliveryNeeded, setEditDeliveryNeeded] = useState(true)
   const [editDeliveryLocation, setEditDeliveryLocation] = useState('')
+  const [editAttachmentUrl, setEditAttachmentUrl] = useState('')
   const [editItems, setEditItems] = useState<{ description: string; quantity: string; unitId: string }[]>([])
   const [busyAction, setBusyAction] = useState(false)
 
@@ -224,6 +226,7 @@ function RfqDetailInner() {
     setEditDeadlineLocal(toLocalEatInput(rfq.deadline))
     setEditDeliveryNeeded(rfq.deliveryNeeded)
     setEditDeliveryLocation(rfq.deliveryLocation || '')
+    setEditAttachmentUrl(rfq.attachmentFile || '')
     setEditItems(
       rfq.items.map((it) => ({
         description: it.description,
@@ -994,6 +997,59 @@ function RfqDetailInner() {
               )}
             </div>
 
+            {/* Attachment / Photo add, preview, replace or remove */}
+            <div className="space-y-2 pt-2 border-t">
+              <Label>Attachment / Photo (optional — PDF, JPG, PNG, max 5 MB)</Label>
+              {editAttachmentUrl && (
+                <div className="flex items-center justify-between gap-3 rounded-xl border bg-muted/35 p-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {/\.(?:jpg|jpeg|png)$/i.test(editAttachmentUrl) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={editAttachmentUrl}
+                        alt="RFQ attachment preview"
+                        className="h-11 w-11 rounded-lg object-cover border bg-background shrink-0"
+                      />
+                    ) : (
+                      <div className="h-11 w-11 rounded-lg border bg-background flex items-center justify-center shrink-0">
+                        <Paperclip className="h-4 w-4 text-primary" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="text-xs font-medium text-foreground truncate">
+                        {editAttachmentUrl === rfq.attachmentFile ? 'Current attachment' : 'New attachment staged'}
+                      </p>
+                      <a
+                        href={editAttachmentUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        View file
+                      </a>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 text-xs text-destructive hover:text-destructive hover:bg-destructive/10 shrink-0"
+                    onClick={() => setEditAttachmentUrl('')}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+              <FileUpload
+                key={`rfq-attach-${rfq.id}`}
+                accept=".pdf,.jpg,.jpeg,.png"
+                maxSizeMB={5}
+                imageOnly={false}
+                folder="rfqs"
+                onUpload={(r) => setEditAttachmentUrl(r.url)}
+              />
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Label>Items</Label>
@@ -1066,6 +1122,7 @@ function RfqDetailInner() {
                     deadline: `${editDeadlineLocal}:00+03:00`,
                     deliveryNeeded: editDeliveryNeeded,
                     deliveryLocation: editDeliveryNeeded ? editDeliveryLocation.trim() : null,
+                    attachmentUrl: editAttachmentUrl ? editAttachmentUrl : null,
                     sendForSignature: false,
                     items: editItems.map((it) => ({
                       description: it.description.trim(),

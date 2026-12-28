@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { verifyPassword, hashPassword } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
+import { createNotification } from '@/lib/notifications'
 
 const schema = z.object({
   currentPassword: z.string().min(1, 'Current password is required'),
@@ -57,6 +58,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
+
+    await createNotification({
+      companyId: user.companyId,
+      userId: user.id,
+      type: 'SECURITY',
+      title: 'Password Changed',
+      message: 'Your account password was just changed. If this was not you, reset it immediately.',
+    }).catch(() => {})
 
     return NextResponse.json({ message: 'Password changed successfully' })
   } catch (error) {

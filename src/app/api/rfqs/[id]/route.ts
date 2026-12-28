@@ -6,7 +6,7 @@ import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
 import { canTransitionRfqStatus, isDeadlinePassed } from '@/lib/stage2-rules'
 import { getPlatformVatRate, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
-import { notifyCompanyAdmins, notifyCompanyRole } from '@/lib/notifications'
+import { notifyCompanyAdmins, notifyCompanyUsers } from '@/lib/notifications'
 
 // GET /api/rfqs/[id] — STRICT SEALED QUOTE RULE:
 // Never return quotation prices, line items, or totals to buyers or platform admin before the deadline!
@@ -200,6 +200,17 @@ export async function PATCH(
             })
           }
         }
+        // Notify buyer team (purchaser, signers, selectors) if cancelled while active/waiting
+        if (['WAITING_SIGNATURE', 'OPEN', 'EVALUATING', 'NO_QUOTES'].includes(rfq.status)) {
+          await notifyCompanyUsers({
+            companyId: rfq.companyId,
+            roles: ['SIGNER', 'SELECTOR', 'COMPANY_ADMIN'],
+            userIds: [rfq.createdBy],
+            type: 'SYSTEM',
+            title: 'RFQ Cancelled',
+            message: `${rfq.number} (${rfq.title}) was cancelled. Reason: ${reason}`,
+          })
+        }
         return NextResponse.json({ message: 'RFQ cancelled.' })
       }
 
@@ -232,6 +243,27 @@ export async function PATCH(
           channel: 'WEBSITE',
           ipAddress: getClientIP(req),
         })
+        // Notify buyer team and (if OPEN/reopened) all invited suppliers of the new deadline
+        const deadlineLabel = newDeadline.toISOString().slice(0, 16).replace('T', ' ') + ' UTC'
+        await notifyCompanyUsers({
+          companyId: rfq.companyId,
+          roles: ['SIGNER', 'SELECTOR', 'COMPANY_ADMIN'],
+          userIds: [rfq.createdBy],
+          type: 'SYSTEM',
+          title: 'RFQ Deadline Updated',
+          message: `${rfq.number} (${rfq.title}) deadline was updated to ${deadlineLabel}.`,
+        })
+        if (nextStatus === 'OPEN' && rfq.recipients.length > 0) {
+          const uniqueSuppliers = Array.from(new Set(rfq.recipients.map((r) => r.supplierId)))
+          for (const supplierId of uniqueSuppliers) {
+            await notifyCompanyAdmins({
+              companyId: supplierId,
+              type: 'SYSTEM',
+              title: 'RFQ Deadline Updated',
+              message: `${rfq.number} (${rfq.title}) deadline is now ${deadlineLabel}.`,
+            })
+          }
+        }
         return NextResponse.json({ message: 'Deadline updated.' })
       }
 
@@ -262,9 +294,9 @@ export async function PATCH(
           channel: 'WEBSITE',
           ipAddress: getClientIP(req),
         })
-        await notifyCompanyRole({
+        await notifyCompanyUsers({
           companyId: rfq.companyId,
-          role: 'SIGNER',
+          roles: ['SIGNER', 'COMPANY_ADMIN'],
           type: 'SYSTEM',
           title: 'RFQ Needs Signature',
           message: `${rfq.number} (${rfq.title}) is waiting for your PIN signature.`,
@@ -309,7 +341,10 @@ export async function PATCH(
             categoryId: data.categoryId,
             deliveryNeeded: data.deliveryNeeded,
             deliveryLocation: data.deliveryNeeded ? data.deliveryLocation?.trim() || null : null,
-            attachmentFile: data.attachmentUrl ?? rfq.attachmentFile,
+            attachmentFile:
+              data.attachmentUrl !== undefined
+                ? data.attachmentUrl || null
+                : rfq.attachmentFile,
             deadline: deadlineDate,
             status: data.sendForSignature ? 'WAITING_SIGNATURE' : 'DRAFT',
             rejectionReason: null,
@@ -335,6 +370,25 @@ export async function PATCH(
             message: `${rfq.number} (${rfq.title}) was edited by the buyer and returned to draft. Previous invitations and quotes were cleared.`,
           })
         }
+      }
+
+      // Notify buyer signers if editing cleared existing signatures or sent straight back for signature
+      if (data.sendForSignature) {
+        await notifyCompanyUsers({
+          companyId: rfq.companyId,
+          roles: ['SIGNER', 'COMPANY_ADMIN'],
+          type: 'SYSTEM',
+          title: 'RFQ Updated — Signature Needed',
+          message: `${rfq.number} (${data.title}) was edited and is waiting for your PIN signature.`,
+        })
+      } else if (stripSignatures) {
+        await notifyCompanyUsers({
+          companyId: rfq.companyId,
+          roles: ['SIGNER', 'COMPANY_ADMIN'],
+          type: 'SYSTEM',
+          title: 'RFQ Edited — Signatures Cleared',
+          message: `${rfq.number} (${data.title}) was edited and returned to Draft. Previous signatures were cleared.`,
+        })
       }
 
       await logActivity({

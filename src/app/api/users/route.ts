@@ -7,6 +7,7 @@ import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { userCreateSchema } from '@/lib/validations'
 import { sendInviteEmail, sendTelegramCodeEmail } from '@/lib/email'
 import { canTransitionUserStatus } from '@/lib/status-rules'
+import { createNotification } from '@/lib/notifications'
 
 // GET /api/users - list users in company
 export async function GET(): Promise<NextResponse> {
@@ -62,11 +63,36 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const body = await req.json()
       const data = userCreateSchema.parse(body)
 
-      const existing = await prisma.user.findFirst({
-        where: { companyId: sessionUser.companyId, email: data.email },
-      })
-      if (existing) {
-        return NextResponse.json({ error: 'Email already exists in this company' }, { status: 409 })
+      const normalizedEmail = data.email.trim().toLowerCase()
+
+      // Globally block duplicate emails across ALL users and ALL companies (case-insensitive),
+      // so a subuser can never share an email with any company admin or company record.
+      const [existingUser, existingCompany] = await Promise.all([
+        prisma.user.findFirst({
+          where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+          select: { id: true, companyId: true },
+        }),
+        prisma.company.findFirst({
+          where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+          select: { id: true },
+        }),
+      ])
+      if (existingUser) {
+        return NextResponse.json(
+          {
+            error:
+              existingUser.companyId === sessionUser.companyId
+                ? 'This email already exists in your company.'
+                : 'This email is already registered to another user or company admin.',
+          },
+          { status: 409 }
+        )
+      }
+      if (existingCompany) {
+        return NextResponse.json(
+          { error: 'This email is already registered as a company email.' },
+          { status: 409 }
+        )
       }
 
       // Per Stage 1 spec: purchaser automatically holds the 4 default permissions
@@ -91,7 +117,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         data: {
           companyId: sessionUser.companyId,
           fullName: data.fullName,
-          email: data.email,
+          email: normalizedEmail,
           phone: data.phone ?? '',
           role: data.role,
           permissions: Array.from(mergedPerms).join(','),
@@ -295,6 +321,14 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
           channel: 'WEBSITE',
           ipAddress: getClientIP(req),
         })
+
+        await createNotification({
+          companyId: sessionUser.companyId,
+          userId: id,
+          type: 'SYSTEM',
+          title: 'Account Reactivated',
+          message: `Your account at ${targetUser.company.name} has been reactivated.`,
+        }).catch(() => {})
 
         return NextResponse.json({ message: 'User reactivated' })
       }

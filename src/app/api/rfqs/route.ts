@@ -6,7 +6,7 @@ import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
 import { nextRfqNumber, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
 import { isDeadlinePassed, isLicenceExpired } from '@/lib/stage2-rules'
-import { notifyCompanyRole } from '@/lib/notifications'
+import { notifyCompanyUsers } from '@/lib/notifications'
 
 // GET /api/rfqs - list RFQs scoped by role/company
 // Suppliers see RFQs they are invited to (OPEN / EVALUATING / NO_QUOTES / CANCELLED)
@@ -228,9 +228,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       })
 
       if (data.sendForSignature) {
-        await notifyCompanyRole({
+        await notifyCompanyUsers({
           companyId: user.companyId,
-          role: 'SIGNER',
+          roles: ['SIGNER', 'COMPANY_ADMIN'],
           type: 'SYSTEM',
           title: 'RFQ Needs Signature',
           message: `${created.number} (${created.title}) is waiting for your PIN signature.`,

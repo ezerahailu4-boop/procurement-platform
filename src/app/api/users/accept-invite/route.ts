@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { hashPassword, hashPin } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { acceptInviteSchema } from '@/lib/validations'
+import { notifyCompanyAdmins } from '@/lib/notifications'
 
 // GET /api/users/accept-invite?token=... - public metadata for invite screen (no secrets)
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -70,6 +71,28 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Company is not active yet' }, { status: 403 })
     }
 
+    // Safety check: block activating if another user or company already owns this email
+    const normalizedEmail = user.email.trim().toLowerCase()
+    const [otherUser, otherCompany] = await Promise.all([
+      prisma.user.findFirst({
+        where: {
+          id: { not: user.id },
+          email: { equals: normalizedEmail, mode: 'insensitive' },
+        },
+        select: { id: true },
+      }),
+      prisma.company.findFirst({
+        where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+        select: { id: true },
+      }),
+    ])
+    if (otherUser || otherCompany) {
+      return NextResponse.json(
+        { error: 'This email is already in use by another account or company.' },
+        { status: 409 }
+      )
+    }
+
     const perms = user.permissions ? user.permissions.split(',').filter(Boolean) : []
     const requiresSignature = user.role === 'SIGNER' || perms.includes('SIGNER')
     const requiresPin =
@@ -125,6 +148,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
+
+    await notifyCompanyAdmins({
+      companyId: user.companyId,
+      type: 'INVITE',
+      title: 'Team Member Joined',
+      message: `${updated.fullName} (${updated.email}) accepted the invite and activated their ${updated.role} account.`,
+    }).catch(() => {})
 
     return NextResponse.json({
       message: 'Invite accepted. Account activated.',

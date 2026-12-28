@@ -224,6 +224,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             : 'WAITING_SIGNATURE'
 
           if (txResult.openedNow) {
+            await notifyCompanyUsers({
+              companyId: rfq.companyId,
+              roles: ['COMPANY_ADMIN', 'SELECTOR'],
+              userIds: [rfq.createdBy],
+              type: 'SYSTEM',
+              title: 'RFQ Signed & Opened',
+              message: `${rfq.number} (${rfq.title}) received all required signatures and is now open to ${eligibleSuppliers.length} invited supplier(s).`,
+            })
             for (const sup of eligibleSuppliers) {
               await notifyCompanyAdmins({
                 companyId: sup.id,
@@ -232,6 +240,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
                 message: `${rfq.number} (${rfq.title}) is open for sealed quotation until ${rfq.deadline.toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
               })
             }
+          } else if (txResult.signedCount < rfq.signaturesNeeded) {
+            await notifyCompanyUsers({
+              companyId: rfq.companyId,
+              roles: [],
+              userIds: [rfq.createdBy],
+              type: 'SYSTEM',
+              title: 'RFQ Partially Signed',
+              message: `${rfq.number} (${rfq.title}) now has ${txResult.signedCount}/${rfq.signaturesNeeded} required signature(s).`,
+            })
           }
 
           const signedCount = txResult.signedCount

@@ -6,6 +6,7 @@ import { hashPassword } from '@/lib/auth'
 import { normalizePhone } from '@/lib/sms'
 import { logActivity, getClientIP } from '@/lib/security'
 import { resetPasswordSchema } from '@/lib/validations'
+import { createNotification } from '@/lib/notifications'
 
 const otpResetSchema = z.object({
   identifier: z.string().trim().min(3, 'Phone number or email is required'),
@@ -121,6 +122,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         ipAddress: getClientIP(req),
       })
 
+      await createNotification({
+        companyId: user.companyId,
+        userId: user.id,
+        type: 'SECURITY',
+        title: 'Password Reset Successful',
+        message: 'Your account password was just reset. If this was not you, contact your administrator immediately.',
+      }).catch(() => {})
+
       return NextResponse.json({ message: 'Password reset successfully' })
     }
 
@@ -173,6 +182,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
+
+    await createNotification({
+      companyId: user.companyId,
+      userId: user.id,
+      type: 'SECURITY',
+      title: 'Password Reset Successful',
+      message: 'Your account password was just reset. If this was not you, contact your administrator immediately.',
+    }).catch(() => {})
 
     return NextResponse.json({ message: 'Password reset successfully' })
   } catch (error) {

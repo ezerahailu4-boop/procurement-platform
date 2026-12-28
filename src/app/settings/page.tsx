@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { useSession } from '@/hooks/use-session'
 import { useToast } from '@/components/ui/toaster'
 import { FileUpload } from '@/components/upload/file-upload'
+import { PinOtpInput } from '@/components/ui/pin-otp-input'
 import {
   Tabs,
   TabsContent,
@@ -49,6 +50,22 @@ export default function SettingsPage() {
   const [pinResetNewPin, setPinResetNewPin] = useState('')
   const [vatRate, setVatRate] = useState('15')
   const [vatSaving, setVatSaving] = useState(false)
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      const params = new URLSearchParams(window.location.search)
+      const tokenFromUrl = params.get('pinResetToken')
+      if (tokenFromUrl) {
+        setPinResetToken(tokenFromUrl)
+        setActiveTab('security')
+        toast({
+          title: 'PIN reset link loaded',
+          description: 'Enter your new 6-digit PIN below and click Confirm New PIN.',
+        })
+      }
+    })
+    return () => cancelAnimationFrame(id)
+  }, [toast])
 
   useEffect(() => {
     if (!user) return
@@ -390,7 +407,7 @@ export default function SettingsPage() {
             <CardHeader>
               <CardTitle>Forgot / Reset PIN</CardTitle>
               <CardDescription>
-                A PIN reset requires your account password and a one-time link sent to your email.
+                Enter your account password to receive a one-click reset link via Email and Telegram (if linked). Clicking the link automatically fills your token below.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -407,31 +424,41 @@ export default function SettingsPage() {
                   disabled={isLoading || !pinResetPassword}
                   onClick={handlePinResetRequest}
                 >
-                  Email Reset Link
+                  Send Reset Link
                 </Button>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t">
-                <Input
-                  placeholder="Reset token from email"
-                  value={pinResetToken}
-                  onChange={(e) => setPinResetToken(e.target.value)}
-                  className="font-mono text-xs"
-                />
-                <Input
-                  type="password"
-                  maxLength={6}
-                  inputMode="numeric"
-                  placeholder="New 6-digit PIN"
-                  value={pinResetNewPin}
-                  onChange={(e) => setPinResetNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                />
-                <Button
-                  type="button"
-                  disabled={isLoading || !pinResetToken || pinResetNewPin.length !== 6}
-                  onClick={handlePinResetConfirm}
-                >
-                  Confirm New PIN
-                </Button>
+              <div className="space-y-3 pt-3 border-t">
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Reset token (auto-filled when opening link from Email/Telegram)</Label>
+                  <Input
+                    placeholder="Paste reset token from email or Telegram"
+                    value={pinResetToken}
+                    onChange={(e) => setPinResetToken(e.target.value.trim())}
+                    className="font-mono text-xs"
+                  />
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <div className="w-full sm:w-72">
+                    <PinOtpInput
+                      value={pinResetNewPin}
+                      onChange={setPinResetNewPin}
+                      masked
+                      allowReveal
+                      disabled={isLoading}
+                      label="New 6-digit PIN"
+                      idPrefix="settings-reset-pin"
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="brand"
+                    disabled={isLoading || !pinResetToken || pinResetNewPin.length !== 6}
+                    onClick={handlePinResetConfirm}
+                    className="sm:mb-0.5"
+                  >
+                    Confirm New PIN
+                  </Button>
+                </div>
               </div>
             </CardContent>
           </Card>

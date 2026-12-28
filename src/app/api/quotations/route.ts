@@ -12,6 +12,7 @@ import {
   type VatType,
 } from '@/lib/stage2-rules'
 import { getPlatformVatRate, nextQuotationNumber, snapshotStoredImage, closeOverdueRfqs } from '@/lib/stage2-storage'
+import { notifyCompanyAdmins } from '@/lib/notifications'
 
 const MAX_PIN_ATTEMPTS = 5
 const LOCK_MINUTES = 15
@@ -209,6 +210,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           channel: 'WEBSITE',
           ipAddress,
         })
+        // Notify ONLY the supplier's own company (never leak quote activity to buyer before deadline!)
+        await notifyCompanyAdmins({
+          companyId: user.companyId,
+          type: 'SYSTEM',
+          title: 'Quotation Withdrawn',
+          message: `${existing.number} for ${rfq.number} (${rfq.title}) was withdrawn.`,
+        })
         return NextResponse.json({ message: `Quotation ${existing.number} withdrawn.` })
       }
 
@@ -397,6 +405,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         channel: 'WEBSITE',
         ipAddress,
       })
+
+      // Notify ONLY the supplier's own company admins on submit (never leak quote activity or prices to buyer pre-deadline!)
+      if (nextStatus === 'SUBMITTED') {
+        await notifyCompanyAdmins({
+          companyId: user.companyId,
+          type: 'SYSTEM',
+          title: 'Quotation Submitted',
+          message: `${saved.number} for ${rfq.number} (${rfq.title}) has been submitted and sealed until the deadline.`,
+        })
+      }
 
       return NextResponse.json({
         message:

@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser } from '@/lib/auth'
 import { verifyPin, hashPin } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
+import { createNotification } from '@/lib/notifications'
 
 const schema = z.object({
   currentPin: z.string().length(6, 'Current PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits'),
@@ -55,6 +56,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       channel: 'WEBSITE',
       ipAddress: getClientIP(req),
     })
+
+    await createNotification({
+      companyId: user.companyId,
+      userId: user.id,
+      type: 'SECURITY',
+      title: 'Signing PIN Changed',
+      message: 'Your 6-digit signing PIN was just updated.',
+    }).catch(() => {})
 
     return NextResponse.json({ message: 'PIN changed successfully' })
   } catch (error) {

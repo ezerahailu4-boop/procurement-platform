@@ -301,7 +301,7 @@ export default function SupplierProductsPage() {
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Product Listings</h1>
               <p className="text-sm text-muted-foreground">
-                Publish tiered quantity prices, delivery terms, stock status, and up to 5 product images.
+                Publish tiered quantity prices, delivery terms, stock status, and up to 5 product images. Listing products is optional — you still receive and can quote RFQs in your storefront categories.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">

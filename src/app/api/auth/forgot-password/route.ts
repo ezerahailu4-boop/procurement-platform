@@ -86,7 +86,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       ipAddress: getClientIP(req),
     })
 
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || '').replace(/\/+$/, '')
+    const appUrl = (process.env.NEXT_PUBLIC_APP_URL || req.nextUrl.origin).replace(/\/+$/, '')
     const resetUrl = `${appUrl}/auth/reset-password?token=${resetToken}`
 
     let sentSms = false
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json(
         {
           error:
-            'Could not send reset code. Make sure EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, and EMAIL_FROM are set in Vercel Production env vars and redeployed.',
+            'Could not send reset code. Email delivery is not configured and Telegram is not linked for this account.',
         },
         { status: 503 }
       )

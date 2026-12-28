@@ -11,15 +11,27 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const body = await req.json()
     const data = companyRegisterSchema.parse(body)
 
-    const existingCompany = await prisma.company.findFirst({
-      where: {
-        OR: [{ email: data.email }, { tin: data.tin }, { name: data.name }],
-      },
-    })
+    const normalizedEmail = data.email.trim().toLowerCase()
+
+    const [existingCompany, existingUser] = await Promise.all([
+      prisma.company.findFirst({
+        where: {
+          OR: [
+            { email: { equals: normalizedEmail, mode: 'insensitive' } },
+            { tin: data.tin },
+            { name: data.name },
+          ],
+        },
+      }),
+      prisma.user.findFirst({
+        where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
+        select: { id: true },
+      }),
+    ])
 
     if (existingCompany) {
       let field = ''
-      if (existingCompany.email === data.email) field = 'email'
+      if (existingCompany.email.toLowerCase() === normalizedEmail) field = 'email'
       else if (existingCompany.tin === data.tin) field = 'TIN'
       else if (existingCompany.name === data.name) field = 'company name'
       const hint =
@@ -28,6 +40,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           : ''
       return NextResponse.json(
         { error: `${field} already registered.${hint}`, existingStatus: existingCompany.status },
+        { status: 409 }
+      )
+    }
+
+    if (existingUser) {
+      return NextResponse.json(
+        { error: 'This email is already registered to an existing user account.' },
         { status: 409 }
       )
     }
@@ -46,7 +65,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           address: data.address,
           contactName: data.contactName,
           phone: data.phone,
-          email: data.email,
+          email: normalizedEmail,
           passwordHash,
           status: 'PENDING',
           verificationDecision: 'PENDING',
@@ -58,7 +77,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         data: {
           companyId: createdCompany.id,
           fullName: data.contactName,
-          email: data.email,
+          email: normalizedEmail,
           phone: data.phone,
           passwordHash,
           role: 'COMPANY_ADMIN',

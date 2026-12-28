@@ -7,6 +7,7 @@ import { companyVerifySchema, companyProfileUpdateSchema } from '@/lib/validatio
 import { sendVerificationDecisionEmail } from '@/lib/email'
 import { canTransitionCompanyStatus } from '@/lib/status-rules'
 import { notifyCompanyAdmins, notifyPlatformAdmins } from '@/lib/notifications'
+import { enrollSupplierInOpenRfqs } from '@/lib/stage2-storage'
 
 const companyPublicSelect = {
   id: true,
@@ -265,6 +266,20 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         })
       } catch (emailErr) {
         console.error('Verification email failed:', emailErr)
+      }
+
+      // If a supplier is approved, immediately invite them to matching open RFQs (even with 0 products)
+      if (data.decision === 'APPROVED' && company.type === 'SUPPLIER') {
+        const sp = await prisma.supplierProfile.findUnique({
+          where: { companyId: company.id },
+          select: { categories: true },
+        })
+        if (sp?.categories) {
+          await enrollSupplierInOpenRfqs(
+            company.id,
+            sp.categories.split(',').map((s) => s.trim()).filter(Boolean)
+          ).catch(() => 0)
+        }
       }
 
       return NextResponse.json({

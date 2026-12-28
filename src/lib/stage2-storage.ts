@@ -4,7 +4,7 @@ import { readFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { resolve, sep } from 'path'
 import { isLicenceExpired } from '@/lib/stage2-rules'
-import { notifyCompanyUsers } from '@/lib/notifications'
+import { notifyCompanyAdmins, notifyCompanyUsers } from '@/lib/notifications'
 
 const UPLOAD_DIR = resolve(process.cwd(), 'public', 'uploads')
 
@@ -101,7 +101,11 @@ export async function nextQuotationNumber(companyId: string, prefix: string): Pr
   return `${prefix}-${String(row.lastNumber).padStart(4, '0')}`
 }
 
-/** Find eligible active suppliers in a category (excluding expired trade licences). */
+/**
+ * Find eligible active suppliers in a category (excluding expired trade licences).
+ * Note: Posted products are NOT required — any active supplier whose storefront
+ * profile includes the category can participate in RFQs.
+ */
 export async function findEligibleSuppliers(categoryId: string) {
   const all = await prisma.company.findMany({
     where: {
@@ -120,6 +124,70 @@ export async function findEligibleSuppliers(categoryId: string) {
       .filter(Boolean)
     return cats.includes(categoryId)
   })
+}
+
+/**
+ * Enroll an active supplier (with valid licence, with OR without posted products)
+ * into all currently OPEN, non-expired RFQs matching their storefront categories.
+ * Notifies the supplier's admins for newly matched RFQs only.
+ */
+export async function enrollSupplierInOpenRfqs(
+  supplierCompanyId: string,
+  categoryIds: string[]
+): Promise<number> {
+  const cleanCats = Array.from(new Set(categoryIds.map((c) => c.trim()).filter(Boolean)))
+  if (cleanCats.length === 0) return 0
+
+  const company = await prisma.company.findUnique({
+    where: { id: supplierCompanyId },
+    select: { id: true, type: true, status: true, tradeLicenceExpiry: true },
+  })
+  if (!company || company.type !== 'SUPPLIER' || company.status !== 'ACTIVE') return 0
+  const now = new Date()
+  if (isLicenceExpired(company.tradeLicenceExpiry, now)) return 0
+
+  const openRfqs = await prisma.rfq.findMany({
+    where: {
+      status: 'OPEN',
+      deadline: { gt: now },
+      categoryId: { in: cleanCats },
+    },
+    select: { id: true, number: true, title: true, round: true, deadline: true },
+  })
+
+  let enrolled = 0
+  for (const rfq of openRfqs) {
+    const existing = await prisma.rfqRecipient.findUnique({
+      where: {
+        rfqId_supplierId_round: {
+          rfqId: rfq.id,
+          supplierId: supplierCompanyId,
+          round: rfq.round,
+        },
+      },
+      select: { id: true },
+    })
+    if (existing) continue
+
+    await prisma.rfqRecipient.create({
+      data: {
+        rfqId: rfq.id,
+        supplierId: supplierCompanyId,
+        round: rfq.round,
+        notifiedAt: now,
+      },
+    })
+    enrolled++
+
+    await notifyCompanyAdmins({
+      companyId: supplierCompanyId,
+      type: 'SYSTEM',
+      title: 'New Open RFQ Available',
+      message: `${rfq.number} (${rfq.title}) is open for sealed quotation until ${rfq.deadline.toISOString().slice(0, 16).replace('T', ' ')} UTC.`,
+    }).catch((err) => console.error('Failed to notify newly enrolled supplier:', err))
+  }
+
+  return enrolled
 }
 
 /**
