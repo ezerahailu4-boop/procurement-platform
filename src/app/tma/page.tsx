@@ -202,7 +202,10 @@ export default function TMAPage() {
   useEffect(() => {
     const wa = getWebApp()
     if (!wa) {
-      if (scriptLoaded) setIsReady(true)
+      if (scriptLoaded) {
+        const id = requestAnimationFrame(() => setIsReady(true))
+        return () => cancelAnimationFrame(id)
+      }
       return
     }
 
@@ -212,15 +215,17 @@ export default function TMAPage() {
     wa.onEvent('themeChanged', syncTelegramChrome)
 
     const initStr = getInitData()
-    setHasInitData(Boolean(initStr))
-    setTgUser(getTelegramUser() ?? null)
-    setIsReady(true)
-
-    if (initStr) {
-      authenticateWithTelegram()
-    }
+    const rafId = requestAnimationFrame(() => {
+      setHasInitData(Boolean(initStr))
+      setTgUser(getTelegramUser() ?? null)
+      setIsReady(true)
+      if (initStr) {
+        void authenticateWithTelegram()
+      }
+    })
 
     return () => {
+      cancelAnimationFrame(rafId)
       wa.offEvent('themeChanged', syncTelegramChrome)
     }
   }, [scriptLoaded, syncTelegramChrome, authenticateWithTelegram])

@@ -75,7 +75,10 @@ export default function SignQueuePage() {
   }
 
   useEffect(() => {
-    loadQueue()
+    const id = requestAnimationFrame(() => {
+      void loadQueue()
+    })
+    return () => cancelAnimationFrame(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

@@ -67,7 +67,9 @@ export default function RfqsListPage() {
   const [nowMs, setNowMs] = useState<number | null>(null)
 
   useEffect(() => {
-    setNowMs(Date.now())
+    const id = requestAnimationFrame(() => {
+      setNowMs(Date.now())
+    })
     fetch('/api/auth/me')
       .then((r) => (r.ok ? r.json() : null))
       .then((me) => {
@@ -75,10 +77,11 @@ export default function RfqsListPage() {
         if (me?.user?.role) setRole(me.user.role)
       })
       .catch(() => {})
+    return () => cancelAnimationFrame(id)
   }, [])
 
   useEffect(() => {
-    setLoading(true)
+    const id = requestAnimationFrame(() => setLoading(true))
     const params = statusFilter !== 'ALL' ? `?status=${statusFilter}` : ''
     fetch(`/api/rfqs${params}`)
       .then(async (r) => {
@@ -88,10 +91,12 @@ export default function RfqsListPage() {
       .then((data) => setRfqs(Array.isArray(data) ? data : []))
       .catch(() => toast({ title: 'Error', description: 'Failed to load RFQs.' }))
       .finally(() => setLoading(false))
+    return () => cancelAnimationFrame(id)
   }, [statusFilter, toast])
 
   const isSupplier = companyType === 'SUPPLIER'
-  const canSign = !isSupplier && (role === 'SIGNER' || role === 'COMPANY_ADMIN' || role === 'PLATFORM_ADMIN')
+  // Rule 4: Only the buyer company's own signers can sign its RFQs (not PLATFORM_ADMIN)
+  const canSign = !isSupplier && (role === 'SIGNER' || role === 'COMPANY_ADMIN')
   const tabs = isSupplier ? SUPPLIER_TABS : BUYER_TABS
 
   const filtered = useMemo(() => {

@@ -106,7 +106,10 @@ export default function UsersPage() {
   }, [toast])
 
   useEffect(() => {
-    fetchAll()
+    const id = requestAnimationFrame(() => {
+      void fetchAll()
+    })
+    return () => cancelAnimationFrame(id)
   }, [fetchAll])
 
   const openCreateDialog = () => {

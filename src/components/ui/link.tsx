@@ -1,17 +1,16 @@
 "use client"
 
 import * as React from 'react'
-import NextLink from 'next/link'
+import NextLink, { type LinkProps as NextLinkProps } from 'next/link'
 import { cn } from '@/lib/utils'
 
-interface LinkProps
-  extends React.AnchorHTMLAttributes<HTMLAnchorElement> {}
+type LinkProps = NextLinkProps & Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, keyof NextLinkProps>
 
 const Link = React.forwardRef<HTMLAnchorElement, LinkProps>(({ className, ...props }, ref) => (
   <NextLink
     ref={ref}
     className={cn('text-primary underline-offset-4 hover:underline', className)}
-    {...(props as any)}
+    {...props}
   />
 ))
 Link.displayName = 'Link'

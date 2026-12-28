@@ -200,7 +200,10 @@ function RfqDetailInner() {
   }, [id])
 
   useEffect(() => {
-    loadRfq()
+    const raf = requestAnimationFrame(() => {
+      void loadRfq()
+    })
+    return () => cancelAnimationFrame(raf)
   }, [loadRfq])
 
   const openEditDialog = async () => {

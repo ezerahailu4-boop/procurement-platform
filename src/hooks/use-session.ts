@@ -33,7 +33,10 @@ export function useSession() {
   }, [])
 
   useEffect(() => {
-    loadUser()
+    const id = requestAnimationFrame(() => {
+      void loadUser()
+    })
+    return () => cancelAnimationFrame(id)
   }, [loadUser])
 
   const logout = useCallback(async () => {

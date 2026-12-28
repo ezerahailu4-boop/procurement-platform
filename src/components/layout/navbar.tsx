@@ -83,7 +83,8 @@ export function Navbar() {
   })
 
   useEffect(() => {
-    setMobileOpen(false)
+    const id = requestAnimationFrame(() => setMobileOpen(false))
+    return () => cancelAnimationFrame(id)
   }, [pathname])
 
   return (
@@ -153,7 +154,7 @@ export function Navbar() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {companyType !== 'SUPPLIER' && (
+                {companyType !== 'SUPPLIER' && user.role !== 'PLATFORM_ADMIN' && (
                   <DropdownMenuItem asChild>
                     <Link href="/rfqs/sign" className="w-full text-foreground no-underline hover:no-underline">
                       <PenLine className="h-4 w-4 text-muted-foreground" />
@@ -247,7 +248,7 @@ export function Navbar() {
           <div className="border-t pt-2 mt-2 space-y-1">
             {user ? (
               <>
-                {companyType !== 'SUPPLIER' && (
+                {companyType !== 'SUPPLIER' && user.role !== 'PLATFORM_ADMIN' && (
                   <Link
                     href="/rfqs/sign"
                     className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"

@@ -130,7 +130,10 @@ export default function SupplierProductsPage() {
   }
 
   useEffect(() => {
-    loadData()
+    const id = requestAnimationFrame(() => {
+      void loadData()
+    })
+    return () => cancelAnimationFrame(id)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 

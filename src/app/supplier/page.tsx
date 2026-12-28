@@ -148,7 +148,10 @@ export default function SupplierPage() {
   }, [toast])
 
   useEffect(() => {
-    fetchAll()
+    const id = requestAnimationFrame(() => {
+      void fetchAll()
+    })
+    return () => cancelAnimationFrame(id)
   }, [fetchAll])
 
   const selectedCategoryNames = useMemo(() => {

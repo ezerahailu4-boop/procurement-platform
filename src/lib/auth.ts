@@ -51,7 +51,10 @@ export async function verifyPin(pin: string, hash: string): Promise<boolean> {
 
 /** Generate a JWT access token */
 export function signToken(payload: { userId: string; companyId: string }): string {
-  return jwt.sign(payload, getJwtSecret(), { expiresIn: JWT_EXPIRES_IN as any })
+  const options: jwt.SignOptions = {
+    expiresIn: JWT_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+  }
+  return jwt.sign(payload, getJwtSecret(), options)
 }
 
 /** Verify and decode a JWT */
@@ -162,7 +165,7 @@ export async function recordFailedLogin(
     const user = await prisma.user.findUnique({ where: { id } })
     if (!user) return
     const attempts = (user.failedLoginAttempts || 0) + 1
-    const data: any = { failedLoginAttempts: attempts }
+    const data: { failedLoginAttempts: number; lockedUntil?: Date } = { failedLoginAttempts: attempts }
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       data.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MINUTES * 60 * 1000)
     }
@@ -171,7 +174,7 @@ export async function recordFailedLogin(
     const company = await prisma.company.findUnique({ where: { id } })
     if (!company) return
     const attempts = (company.failedLoginAttempts || 0) + 1
-    const data: any = { failedLoginAttempts: attempts }
+    const data: { failedLoginAttempts: number; lockedUntil?: Date } = { failedLoginAttempts: attempts }
     if (attempts >= MAX_FAILED_ATTEMPTS) {
       data.lockedUntil = new Date(Date.now() + LOCKOUT_DURATION_MINUTES * 60 * 1000)
     }

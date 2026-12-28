@@ -60,7 +60,10 @@ function NewRfqFormInner() {
   const [deadlineLocal, setDeadlineLocal] = useState('')
 
   useEffect(() => {
-    setDeadlineLocal(defaultAddisDeadline())
+    const id = requestAnimationFrame(() => {
+      setDeadlineLocal(defaultAddisDeadline())
+    })
+    return () => cancelAnimationFrame(id)
   }, [])
   const [deliveryNeeded, setDeliveryNeeded] = useState(true)
   const [deliveryLocation, setDeliveryLocation] = useState('')
@@ -134,9 +137,11 @@ function NewRfqFormInner() {
   // Live active supplier count warning (< 3 active suppliers)
   useEffect(() => {
     if (!categoryId) {
-      setEligibleWarning(null)
-      setEligibleCount(null)
-      return
+      const id = requestAnimationFrame(() => {
+        setEligibleWarning(null)
+        setEligibleCount(null)
+      })
+      return () => cancelAnimationFrame(id)
     }
     fetch(`/api/rfqs?eligibleCountCategoryId=${encodeURIComponent(categoryId)}`)
       .then((r) => (r.ok ? r.json() : null))

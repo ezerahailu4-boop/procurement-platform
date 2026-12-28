@@ -63,24 +63,14 @@ export function NumberTicker({ value, format, locale, duration = 900, delay = 0,
   const stacks = useRef(new Map<string, HTMLElement>());
   const prev = useRef(0);
   const up = useRef(true);
-  const mounted = useRef(false);
-  const entering = useRef(new Set<string>());
-  const seen = useRef(new Set<string>());
   const [started, setStarted] = useState(false);
-
-  // Columns that show up after the first render slide in (e.g. 9,999 → 10,000)
-  const keysNow = new Set(parts.filter((p) => "digit" in p).map((p) => p.key));
-  for (const k of keysNow) if (mounted.current && !seen.current.has(k)) entering.current.add(k);
-  for (const k of entering.current) if (!keysNow.has(k)) entering.current.delete(k);
-  seen.current = keysNow;
 
   // Start once the number scrolls into view
   useEffect(() => {
-    mounted.current = true;
     const el = root.current;
     if (!el || typeof IntersectionObserver === "undefined") {
-      setStarted(true);
-      return;
+      const id = requestAnimationFrame(() => setStarted(true));
+      return () => cancelAnimationFrame(id);
     }
     let timer = 0;
     const io = new IntersectionObserver(
@@ -96,8 +86,7 @@ export function NumberTicker({ value, format, locale, duration = 900, delay = 0,
       io.disconnect();
       clearTimeout(timer);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [delay]);
 
   // Roll every digit column to its new value
   useEffect(() => {
@@ -151,7 +140,7 @@ export function NumberTicker({ value, format, locale, duration = 900, delay = 0,
         <span className="ui-nt__track" aria-hidden="true">
           {parts.map((p) =>
             "digit" in p ? (
-              <span key={p.key} className="ui-nt__col" data-enter={entering.current.has(p.key) || undefined}>
+              <span key={p.key} className="ui-nt__col">
                 <span
                   className="ui-nt__stack"
                   ref={(el) => {

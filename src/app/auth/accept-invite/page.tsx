@@ -41,9 +41,11 @@ function AcceptInviteForm() {
 
   useEffect(() => {
     if (!inviteToken) {
-      setLoadError('Missing invite token. Please open the full link from your invite email.')
-      setLoadingInfo(false)
-      return
+      const id = requestAnimationFrame(() => {
+        setLoadError('Missing invite token. Please open the full link from your invite email.')
+        setLoadingInfo(false)
+      })
+      return () => cancelAnimationFrame(id)
     }
 
     fetch(`/api/users/accept-invite?token=${encodeURIComponent(inviteToken)}`)

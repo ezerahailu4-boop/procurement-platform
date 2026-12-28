@@ -76,7 +76,10 @@ export default function NotificationsPage() {
   }, [toast])
 
   useEffect(() => {
-    fetchAll()
+    const id = requestAnimationFrame(() => {
+      void fetchAll()
+    })
+    return () => cancelAnimationFrame(id)
   }, [fetchAll])
 
   const markRead = async (id?: string) => {

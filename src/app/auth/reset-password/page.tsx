@@ -28,14 +28,17 @@ export default function ResetPasswordPage() {
   })
 
   useEffect(() => {
-    const t = typeof window !== 'undefined'
-      ? new URLSearchParams(window.location.search).get('token') || ''
-      : ''
-    setToken(t)
-    if (!t) {
-      toast({ title: 'Error', description: 'No reset token provided.' })
-      router.push('/auth/login')
-    }
+    const id = requestAnimationFrame(() => {
+      const t = typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('token') || ''
+        : ''
+      setToken(t)
+      if (!t) {
+        toast({ title: 'Error', description: 'No reset token provided.' })
+        router.push('/auth/login')
+      }
+    })
+    return () => cancelAnimationFrame(id)
   }, [router, toast])
 
   const onSubmit = async (data: z.infer<typeof resetPasswordSchema>) => {

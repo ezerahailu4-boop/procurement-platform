@@ -88,7 +88,10 @@ export default function CompaniesPage() {
   }, [search, typeFilter, statusFilter, toast])
 
   useEffect(() => {
-    fetchCompanies()
+    const id = requestAnimationFrame(() => {
+      void fetchCompanies()
+    })
+    return () => cancelAnimationFrame(id)
   }, [fetchCompanies])
 
   const closeDialog = () => {

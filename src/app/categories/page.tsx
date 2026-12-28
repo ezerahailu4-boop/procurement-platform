@@ -55,7 +55,10 @@ export default function CategoriesPage() {
   }, [isPlatformAdmin, toast])
 
   useEffect(() => {
-    fetchAll()
+    const id = requestAnimationFrame(() => {
+      void fetchAll()
+    })
+    return () => cancelAnimationFrame(id)
   }, [fetchAll])
 
   const openCreate = (entity: 'category' | 'unit') => {

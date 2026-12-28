@@ -2,33 +2,33 @@
 
 import * as React from 'react'
 import { useForm as useReactHookForm } from 'react-hook-form'
-import { Controller, type UseFormReturn } from 'react-hook-form'
+import { Controller, type DefaultValues, type FieldValues, type Resolver, type UseFormReturn } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { ZodType } from 'zod'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
-import { cn } from '@/lib/utils'
 
-export type FormProps<T extends Record<string, unknown>> = {
+export type FormProps<T extends FieldValues> = {
   schema: ZodType<T>
-  defaultValues: T
+  defaultValues: DefaultValues<T>
   onSubmit: (values: T) => void | Promise<void>
   children: (form: UseFormReturn<T>) => React.ReactNode
 }
 
-export function Form<T extends Record<string, unknown>>({
+export function Form<T extends FieldValues>({
   schema,
   defaultValues,
   onSubmit,
   children,
 }: FormProps<T>) {
-  const form = useReactHookForm({
-    resolver: zodResolver(schema as any),
-    defaultValues: defaultValues as any,
-  }) as UseFormReturn<T>
+  const resolver = zodResolver(schema as unknown as Parameters<typeof zodResolver>[0]) as unknown as Resolver<T>
+  const form = useReactHookForm<T>({
+    resolver,
+    defaultValues,
+  })
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit as any) as any}>
+    <form onSubmit={form.handleSubmit(onSubmit)}>
       {children(form)}
     </form>
   )
