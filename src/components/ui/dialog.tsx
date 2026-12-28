@@ -18,7 +18,7 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        'ui-dialog-content fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-card p-6 shadow-2xl shadow-stone-950/25',
+        'ui-dialog-content fixed left-[50%] top-[50%] z-50 grid w-[calc(100%-2rem)] max-h-[90vh] overflow-y-auto max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 rounded-xl border bg-card p-6 shadow-2xl shadow-stone-950/25',
         className
       )}
       {...props}
