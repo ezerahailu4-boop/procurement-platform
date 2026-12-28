@@ -229,8 +229,8 @@ export default function CompaniesPage() {
           <h1 className="text-3xl font-bold tracking-tight">Companies</h1>
           <p className="text-muted-foreground text-sm mt-1">
             {isPlatformAdmin
-              ? 'Review registrations, call contacts, verify licences, suspend or restore companies.'
-              : 'View and update your company profile. Changing name or TIN triggers re-verification.'}
+              ? 'Review registrations, view submitted documents, verify licences, suspend or restore companies.'
+              : 'View your submitted documents and update your company profile. Changing name, TIN, trade licence, or certification triggers re-verification.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -304,6 +304,7 @@ export default function CompaniesPage() {
                   <th className="text-left p-3.5 font-medium">Type</th>
                   <th className="text-left p-3.5 font-medium">Contact</th>
                   <th className="text-left p-3.5 font-medium">TIN</th>
+                  <th className="text-left p-3.5 font-medium">Documents</th>
                   <th className="text-left p-3.5 font-medium">Status</th>
                   <th className="text-left p-3.5 font-medium">Users</th>
                   <th className="text-right p-3.5 font-medium">Actions</th>
@@ -332,6 +333,37 @@ export default function CompaniesPage() {
                       <div className="text-xs text-muted-foreground">{company.phone}</div>
                     </td>
                     <td className="p-3.5 font-mono text-xs">{company.tin}</td>
+                    <td className="p-3.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {docUrl(company.tradeLicenceUrl) && (
+                          <a
+                            href={docUrl(company.tradeLicenceUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground no-underline hover:no-underline"
+                          >
+                            <FileText className="h-3 w-3 text-primary" />
+                            Licence
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </a>
+                        )}
+                        {docUrl(company.otherDocumentsUrl) && (
+                          <a
+                            href={docUrl(company.otherDocumentsUrl)!}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 rounded-lg border bg-background px-2 py-1 text-xs font-medium text-foreground hover:bg-accent hover:text-accent-foreground no-underline hover:no-underline"
+                          >
+                            <FileText className="h-3 w-3 text-primary" />
+                            Cert / Docs
+                            <ExternalLink className="h-3 w-3 opacity-70" />
+                          </a>
+                        )}
+                        {!docUrl(company.tradeLicenceUrl) && !docUrl(company.otherDocumentsUrl) && (
+                          <span className="text-xs text-muted-foreground">None</span>
+                        )}
+                      </div>
+                    </td>
                     <td className="p-3.5">
                       <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(company.status)}`}>
                         {company.status}
@@ -403,7 +435,7 @@ export default function CompaniesPage() {
                 ))}
                 {filtered.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                    <td colSpan={8} className="p-8 text-center text-muted-foreground">
                       No companies found
                     </td>
                   </tr>
@@ -552,6 +584,21 @@ export default function CompaniesPage() {
       {/* Company Edit / Resubmit Dialog */}
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="rounded-2xl max-w-lg">
+          {(() => {
+            const requiresApprovalOnSave =
+              selectedCompany?.status === 'ACTIVE' &&
+              (editForm.name !== selectedCompany.name ||
+                editForm.tin !== selectedCompany.tin ||
+                editForm.tradeLicenceUrl !== (selectedCompany.tradeLicenceUrl || '') ||
+                editForm.otherDocumentsUrl !== (selectedCompany.otherDocumentsUrl || ''))
+            const newLicenceStaged =
+              Boolean(editForm.tradeLicenceUrl) &&
+              editForm.tradeLicenceUrl !== (selectedCompany?.tradeLicenceUrl || '')
+            const newDocsStaged =
+              Boolean(editForm.otherDocumentsUrl) &&
+              editForm.otherDocumentsUrl !== (selectedCompany?.otherDocumentsUrl || '')
+            return (
+              <>
           <DialogHeader>
             <DialogTitle>
               {selectedCompany?.status === 'REJECTED' ? 'Resubmit Company Application' : 'Edit Company Details'}
@@ -559,14 +606,16 @@ export default function CompaniesPage() {
             <DialogDescription>
               {selectedCompany?.status === 'REJECTED'
                 ? `Rejection reason: ${selectedCompany.verificationReason || 'Please review and resubmit.'}`
-                : 'Changing the company name or TIN will move the company back to Pending for re-verification.'}
+                : 'Changing company name, TIN, trade licence, or certification / other documents moves the company back to Pending for admin re-verification.'}
             </DialogDescription>
           </DialogHeader>
 
           {selectedCompany?.status === 'ACTIVE' && (
             <div className="rounded-xl border border-warning/35 bg-warning/10 p-3 flex items-start gap-2 text-xs text-foreground">
               <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-warning" />
-              <span>Changing Name or TIN requires a new admin verification review.</span>
+              <span>
+                Changing Name, TIN, Trade Licence, or Certification / Other Documents requires a new admin verification review.
+              </span>
             </div>
           )}
 
@@ -619,9 +668,39 @@ export default function CompaniesPage() {
                 className="rounded-xl"
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2 pt-1">
-              <Label>Replace trade licence (optional)</Label>
+            <div className="space-y-2 sm:col-span-2 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label>Trade licence</Label>
+                {selectedCompany?.tradeLicenceExpiry && (
+                  <span className="text-xs text-muted-foreground">
+                    Expires: {new Date(selectedCompany.tradeLicenceExpiry).toLocaleDateString()}
+                  </span>
+                )}
+              </div>
+              {docUrl(selectedCompany?.tradeLicenceUrl ?? null) && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <FileText className="h-3.5 w-3.5 text-primary" />
+                    Current submitted trade licence
+                  </span>
+                  <a
+                    href={docUrl(selectedCompany?.tradeLicenceUrl ?? null)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  >
+                    View file
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+              {newLicenceStaged && (
+                <p className="text-xs font-medium text-warning">
+                  New trade licence uploaded — save changes to submit for admin approval.
+                </p>
+              )}
               <FileUpload
+                key={`licence-${selectedCompany?.id ?? 'none'}`}
                 accept=".pdf,.jpg,.jpeg,.png"
                 maxSizeMB={5}
                 imageOnly={false}
@@ -629,9 +708,32 @@ export default function CompaniesPage() {
                 onUpload={(r) => setEditForm((prev) => ({ ...prev, tradeLicenceUrl: r.url }))}
               />
             </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Replace / add other documents (optional)</Label>
+            <div className="space-y-2 sm:col-span-2">
+              <Label>Certification / other documents (optional)</Label>
+              {docUrl(selectedCompany?.otherDocumentsUrl ?? null) && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border bg-muted/40 px-3 py-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                    <FileText className="h-3.5 w-3.5 text-primary" />
+                    Current submitted document
+                  </span>
+                  <a
+                    href={docUrl(selectedCompany?.otherDocumentsUrl ?? null)!}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                  >
+                    View file
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              )}
+              {newDocsStaged && (
+                <p className="text-xs font-medium text-warning">
+                  New document uploaded — save changes to submit for admin approval.
+                </p>
+              )}
               <FileUpload
+                key={`docs-${selectedCompany?.id ?? 'none'}`}
                 accept=".pdf,.jpg,.jpeg,.png"
                 maxSizeMB={5}
                 imageOnly={false}
@@ -649,9 +751,16 @@ export default function CompaniesPage() {
               onClick={() => handleSaveCompany(selectedCompany?.status === 'REJECTED')}
               className="rounded-xl"
             >
-              {selectedCompany?.status === 'REJECTED' ? 'Save & Resubmit' : 'Save Changes'}
+              {selectedCompany?.status === 'REJECTED'
+                ? 'Save & Resubmit'
+                : requiresApprovalOnSave
+                  ? 'Save & Submit for Approval'
+                  : 'Save Changes'}
             </Button>
           </DialogFooter>
+              </>
+            )
+          })()}
         </DialogContent>
       </Dialog>
     </div>

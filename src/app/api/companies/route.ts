@@ -251,7 +251,7 @@ export async function PATCH(req: NextRequest): Promise<NextResponse> {
 }
 
 // PUT /api/companies - update own company profile, stamp, signing rule, or resubmit a rejected company.
-// Changing company name or TIN resets status back to PENDING for re-verification per Stage 1 spec.
+// Changing company name, TIN, trade licence, or certification/other documents resets ACTIVE status back to PENDING for re-verification.
 export async function PUT(req: NextRequest): Promise<NextResponse> {
   return withAuth(req, async (user, req) => {
     if (user.role !== 'COMPANY_ADMIN' && !isPlatformAdmin(user)) {
@@ -289,8 +289,27 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
         }
       }
 
+      const normalizeDocUrl = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null)
+      const incomingLicenceUrl =
+        data.tradeLicenceUrl !== undefined ? normalizeDocUrl(data.tradeLicenceUrl) : undefined
+      const incomingDocsUrl =
+        data.otherDocumentsUrl !== undefined ? normalizeDocUrl(data.otherDocumentsUrl) : undefined
+
       const nameChanged = data.name !== undefined && data.name !== company.name
       const tinChanged = data.tin !== undefined && data.tin !== company.tin
+      const licenceChanged =
+        incomingLicenceUrl !== undefined &&
+        incomingLicenceUrl !== null &&
+        incomingLicenceUrl !== normalizeDocUrl(company.tradeLicenceUrl)
+      const docsChanged =
+        incomingDocsUrl !== undefined &&
+        incomingDocsUrl !== normalizeDocUrl(company.otherDocumentsUrl)
+
+      const changedSensitiveFields: string[] = []
+      if (nameChanged) changedSensitiveFields.push('company name')
+      if (tinChanged) changedSensitiveFields.push('TIN')
+      if (licenceChanged) changedSensitiveFields.push('trade licence')
+      if (docsChanged) changedSensitiveFields.push('certification / other documents')
 
       if (nameChanged || tinChanged) {
         const conflict = await prisma.company.findFirst({
@@ -309,8 +328,9 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
         }
       }
 
-      const needsReverification = (nameChanged || tinChanged) && company.status === 'ACTIVE'
+      const needsReverification = changedSensitiveFields.length > 0 && company.status === 'ACTIVE'
       const wantsResubmit = data.resubmit && company.status === 'REJECTED'
+      const changedSummary = changedSensitiveFields.join(', ')
 
       let nextStatus = company.status
       if (needsReverification || wantsResubmit) {
@@ -326,8 +346,10 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
           address: data.address ?? company.address,
           contactName: data.contactName ?? company.contactName,
           phone: data.phone ?? company.phone,
-          tradeLicenceUrl: data.tradeLicenceUrl ?? company.tradeLicenceUrl,
-          otherDocumentsUrl: data.otherDocumentsUrl ?? company.otherDocumentsUrl,
+          tradeLicenceUrl: incomingLicenceUrl ?? company.tradeLicenceUrl,
+          otherDocumentsUrl:
+            incomingDocsUrl !== undefined ? incomingDocsUrl : company.otherDocumentsUrl,
+          tradeLicenceExpiry: licenceChanged ? null : company.tradeLicenceExpiry,
           stampImageUrl: data.stampImageUrl ?? company.stampImageUrl,
           signingRule: data.signingRule ?? company.signingRule,
           status: nextStatus,
@@ -347,8 +369,21 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
             : 'COMPANY_UPDATED',
         entity: 'Company',
         entityId: targetCompanyId,
-        oldValue: JSON.stringify({ name: company.name, tin: company.tin, status: company.status }),
-        newValue: JSON.stringify({ name: updated.name, tin: updated.tin, status: updated.status }),
+        oldValue: JSON.stringify({
+          name: company.name,
+          tin: company.tin,
+          tradeLicenceUrl: company.tradeLicenceUrl,
+          otherDocumentsUrl: company.otherDocumentsUrl,
+          status: company.status,
+        }),
+        newValue: JSON.stringify({
+          name: updated.name,
+          tin: updated.tin,
+          tradeLicenceUrl: updated.tradeLicenceUrl,
+          otherDocumentsUrl: updated.otherDocumentsUrl,
+          status: updated.status,
+          changedFields: changedSensitiveFields,
+        }),
         channel: 'WEBSITE',
         ipAddress: getClientIP(req),
       })
@@ -360,13 +395,20 @@ export async function PUT(req: NextRequest): Promise<NextResponse> {
           title: wantsResubmit ? 'Company Resubmitted for Review' : 'Company Needs Re-verification',
           message: wantsResubmit
             ? `${updated.name} resubmitted its application for verification.`
-            : `${updated.name} changed its name or TIN and requires re-verification.`,
+            : `${updated.name} updated its ${changedSummary} and requires admin re-verification.`,
+        })
+      } else if ((licenceChanged || docsChanged) && company.status === 'PENDING') {
+        await notifyPlatformAdmins({
+          companyId: targetCompanyId,
+          type: 'REGISTRATION',
+          title: 'Pending Company Updated Documents',
+          message: `${updated.name} uploaded updated ${changedSummary} while pending review.`,
         })
       }
 
       return NextResponse.json({
         message: needsReverification
-          ? 'Company updated. Because name or TIN changed, status moved to Pending for re-verification.'
+          ? `Company updated. Because ${changedSummary} changed, status moved to Pending for admin re-verification.`
           : wantsResubmit
             ? 'Company resubmitted for verification.'
             : 'Company settings saved.',
