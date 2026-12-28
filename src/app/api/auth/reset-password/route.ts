@@ -9,7 +9,7 @@ import { resetPasswordSchema } from '@/lib/validations'
 
 const otpResetSchema = z.object({
   identifier: z.string().trim().min(3, 'Phone number or email is required'),
-  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit SMS code'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit reset code'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 })
 
@@ -59,7 +59,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           data: { passwordResetOtpHash: null, passwordResetOtpExpires: null, passwordResetOtpAttempts: 0 },
         })
         return NextResponse.json(
-          { error: 'This code has expired. Please request a new SMS code.' },
+          { error: 'This code has expired. Please request a new reset code.' },
           { status: 400 }
         )
       }
@@ -70,7 +70,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           data: { passwordResetOtpHash: null, passwordResetOtpExpires: null, passwordResetOtpAttempts: 0 },
         })
         return NextResponse.json(
-          { error: 'Too many wrong codes. Please request a new SMS code.' },
+          { error: 'Too many wrong codes. Please request a new reset code.' },
           { status: 429 }
         )
       }
@@ -89,7 +89,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           {
             error:
               nextAttempts >= MAX_OTP_ATTEMPTS
-                ? 'Too many wrong codes. Please request a new SMS code.'
+                ? 'Too many wrong codes. Please request a new reset code.'
                 : `Incorrect code. ${MAX_OTP_ATTEMPTS - nextAttempts} attempt(s) remaining.`,
           },
           { status: 400 }

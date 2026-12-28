@@ -47,9 +47,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     // Return generic response when account doesn't exist (prevents enumeration)
     if (!user) {
       return NextResponse.json({
-        message: 'If the account exists, a 6-digit reset code has been sent via SMS.',
+        message: 'If the account exists, a 6-digit reset code has been sent.',
         sent: true,
-        channel: 'sms',
+        channel: 'Email',
       })
     }
 

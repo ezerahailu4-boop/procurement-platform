@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from '@/components/ui/link'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PinOtpInput } from '@/components/ui/pin-otp-input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
@@ -53,6 +53,7 @@ export default function SignQueuePage() {
   const [rfqs, setRfqs] = useState<PendingRfq[]>([])
   const [selected, setSelected] = useState<Record<string, boolean>>({})
   const [pin, setPin] = useState('')
+  const [pinError, setPinError] = useState(false)
   const [reason, setReason] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
@@ -103,6 +104,7 @@ export default function SignQueuePage() {
       return
     }
     if (decision === 'SIGN' && !/^\d{6}$/.test(pin)) {
+      setPinError(true)
       toast({ title: 'Invalid PIN', description: 'Enter your 6-digit signing PIN.' })
       return
     }
@@ -132,11 +134,16 @@ export default function SignQueuePage() {
       })
       const data = await res.json()
       if (!res.ok) {
+        if (decision === 'SIGN' && (res.status === 401 || res.status === 423)) {
+          setPinError(false)
+          requestAnimationFrame(() => setPinError(true))
+        }
         toast({ title: 'Action blocked', description: data.error || 'Could not process batch.' })
         return
       }
       setResults(data.results || [])
       setPin('')
+      setPinError(false)
       setReason('')
       toast({ title: decision === 'SIGN' ? 'Batch processed' : 'Rejection processed', description: data.message })
       await loadQueue()
@@ -313,30 +320,19 @@ export default function SignQueuePage() {
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs">6-Digit Signing PIN</Label>
-                    <div className="flex gap-1" aria-hidden>
-                      {[0, 1, 2, 3, 4, 5].map((i) => (
-                        <span
-                          key={i}
-                          className={`h-2 w-2 rounded-full transition-colors ${
-                            i < pin.length ? 'bg-primary' : 'bg-muted-foreground/30'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                  <Input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="••••••"
-                    className="text-center tracking-[0.4em] font-mono text-base"
-                  />
-                </div>
+                <PinOtpInput
+                  value={pin}
+                  onChange={(next) => {
+                    setPin(next)
+                    if (pinError) setPinError(false)
+                  }}
+                  masked
+                  allowReveal
+                  disabled={submitting}
+                  error={pinError}
+                  label="6-Digit Signing PIN"
+                  idPrefix="sign-pin"
+                />
 
                 <Button
                   variant="brand"

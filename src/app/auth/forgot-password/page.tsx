@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/components/ui/toaster'
 import { TafLogo } from '@/components/ui/taf-logo'
-import { ArrowRight, Loader2, ArrowLeft, Mail, KeyRound, CheckCircle2 } from 'lucide-react'
+import { PinOtpInput } from '@/components/ui/pin-otp-input'
+import { ArrowRight, Loader2, ArrowLeft, Mail, CheckCircle2 } from 'lucide-react'
 
 export default function ForgotPasswordPage() {
   const router = useRouter()
@@ -19,6 +20,7 @@ export default function ForgotPasswordPage() {
   const [maskedPhone, setMaskedPhone] = useState('')
   const [channel, setChannel] = useState('Email')
   const [code, setCode] = useState('')
+  const [otpError, setOtpError] = useState(false)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -45,7 +47,7 @@ export default function ForgotPasswordPage() {
       const data = await res.json()
       if (res.ok) {
         setMaskedPhone(data.maskedPhone || '')
-        setChannel(data.channel || 'SMS')
+        setChannel(data.channel || 'Email')
         setStep('verify')
         setCooldown(60)
         toast({
@@ -69,7 +71,8 @@ export default function ForgotPasswordPage() {
   const resetWithCode = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!/^\d{6}$/.test(code)) {
-      toast({ title: 'Invalid code', description: 'Enter the 6-digit SMS code.' })
+      setOtpError(true)
+      toast({ title: 'Invalid code', description: 'Enter the 6-digit reset code.' })
       return
     }
     if (password.length < 8) {
@@ -102,6 +105,10 @@ export default function ForgotPasswordPage() {
         })
         router.push('/auth/login')
       } else {
+        if (res.status === 400 || res.status === 429) {
+          setOtpError(false)
+          requestAnimationFrame(() => setOtpError(true))
+        }
         toast({
           title: 'Reset failed',
           description: data.error || 'Invalid or expired code.',
@@ -192,23 +199,17 @@ export default function ForgotPasswordPage() {
                 </div>
 
                 <form onSubmit={resetWithCode} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="otp-code" className="inline-flex items-center gap-1.5">
-                      <KeyRound className="h-3.5 w-3.5 text-muted-foreground" />
-                      6-digit reset code
-                    </Label>
-                    <Input
-                      id="otp-code"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      placeholder="••••••"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      className="h-12 text-center font-mono text-xl tracking-[0.45em] tabular-nums"
-                      required
-                    />
-                  </div>
+                  <PinOtpInput
+                    value={code}
+                    onChange={(next) => {
+                      setCode(next)
+                      if (otpError) setOtpError(false)
+                    }}
+                    disabled={submitting}
+                    error={otpError}
+                    label="6-digit reset code"
+                    idPrefix="reset-otp"
+                  />
 
                   <div className="space-y-1.5">
                     <Label htmlFor="new-password">New password (8+ chars)</Label>

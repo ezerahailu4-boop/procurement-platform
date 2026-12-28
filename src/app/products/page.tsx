@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
+import { QtyStepper } from '@/components/ui/qty-stepper'
+import { PhotoCarousel } from '@/components/ui/photo-carousel'
 import { useToast } from '@/components/ui/toaster'
 import { pickPriceTier, formatEtb, deliveryLabel } from '@/lib/stage2-rules'
 import {
@@ -427,13 +429,11 @@ export default function ProductsCatalogPage() {
                       <label className="text-xs font-medium text-muted-foreground">
                         Preview qty ({p.unit.name})
                       </label>
-                      <input
-                        type="number"
-                        min={p.minOrderQty || 1}
-                        step="any"
+                      <QtyStepper
                         value={rawQty}
-                        onChange={(e) => setQtyMap((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                        className="h-7 w-24 rounded-md border border-input bg-background px-2 text-right text-xs font-semibold tabular-nums"
+                        min={p.minOrderQty || 1}
+                        ariaLabel={`Preview quantity for ${p.name}`}
+                        onChange={(next) => setQtyMap((prev) => ({ ...prev, [p.id]: next }))}
                       />
                     </div>
 
@@ -507,7 +507,6 @@ export default function ProductsCatalogPage() {
           const rawQty = qtyMap[p.id] ?? String(p.minOrderQty || 1)
           const qty = Math.max(0.01, parseFloat(rawQty) || p.minOrderQty || 1)
           const activeTier = pickPriceTier(p.priceTiers, qty)
-          const activeImg = p.images[activeImageIdx]?.file
           const stockMeta = STOCK_BADGE[p.stock] || STOCK_BADGE.IN_STOCK
 
           return (
@@ -539,33 +538,12 @@ export default function ProductsCatalogPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
                 {/* Gallery */}
-                <div className="space-y-2.5">
-                  <div className="h-60 rounded-xl border bg-muted/40 overflow-hidden flex items-center justify-center">
-                    {activeImg ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={activeImg} alt={p.name} className="h-full w-full object-contain bg-background" />
-                    ) : (
-                      <ImageOff className="h-10 w-10 text-muted-foreground opacity-40" />
-                    )}
-                  </div>
-                  {p.images.length > 1 && (
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {p.images.map((img, idx) => (
-                        <button
-                          key={img.id}
-                          type="button"
-                          onClick={() => setActiveImageIdx(idx)}
-                          className={`h-14 w-14 shrink-0 rounded-lg border-2 overflow-hidden transition-all ${
-                            idx === activeImageIdx ? 'border-primary ring-2 ring-primary/20' : 'border-border opacity-75 hover:opacity-100'
-                          }`}
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={img.file} alt={`${p.name} ${idx + 1}`} className="h-full w-full object-cover" />
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <PhotoCarousel
+                  images={p.images}
+                  alt={p.name}
+                  activeIndex={activeImageIdx}
+                  onIndexChange={setActiveImageIdx}
+                />
 
                 {/* Specs + Full Tier Table */}
                 <div className="space-y-4">
@@ -585,13 +563,11 @@ export default function ProductsCatalogPage() {
                       <p className="text-xs font-semibold text-foreground">Volume Price Tiers ({p.currency})</p>
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs text-muted-foreground">Qty:</span>
-                        <input
-                          type="number"
-                          min={p.minOrderQty || 1}
-                          step="any"
+                        <QtyStepper
                           value={rawQty}
-                          onChange={(e) => setQtyMap((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                          className="h-7 w-20 rounded-md border border-input bg-background px-2 text-right text-xs font-semibold tabular-nums"
+                          min={p.minOrderQty || 1}
+                          ariaLabel={`Quantity for ${p.name}`}
+                          onChange={(next) => setQtyMap((prev) => ({ ...prev, [p.id]: next }))}
                         />
                       </div>
                     </div>

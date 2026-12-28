@@ -17,6 +17,8 @@ import {
 } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
 import { BorderBeamFrame } from '@/components/ui/border-beam-frame'
+import { CopyButton } from '@/components/ui/copy-button'
+import { PinOtpInput } from '@/components/ui/pin-otp-input'
 import { useToast } from '@/components/ui/toaster'
 import {
   RFQ_STATUS_BADGE,
@@ -156,6 +158,7 @@ function RfqDetailInner() {
   const [validUntil, setValidUntil] = useState('')
   const [notes, setNotes] = useState('')
   const [pin, setPin] = useState('')
+  const [quotePinError, setQuotePinError] = useState(false)
   const [quoteBusy, setQuoteBusy] = useState(false)
 
   const loadRfq = useCallback(async () => {
@@ -274,6 +277,7 @@ function RfqDetailInner() {
   const submitQuotation = async (action: 'DRAFT' | 'SUBMIT' | 'WITHDRAW') => {
     if (!rfq) return
     if (action === 'SUBMIT' && !/^\d{6}$/.test(pin)) {
+      setQuotePinError(true)
       toast({ title: '6-digit PIN required', description: 'Enter your signing PIN to submit this quotation.' })
       return
     }
@@ -311,10 +315,15 @@ function RfqDetailInner() {
       })
       const data = await res.json()
       if (!res.ok) {
+        if (action === 'SUBMIT' && (res.status === 401 || res.status === 423)) {
+          setQuotePinError(false)
+          requestAnimationFrame(() => setQuotePinError(true))
+        }
         toast({ title: 'Quotation error', description: data.error || 'Could not save quotation.' })
         return
       }
       setPin('')
+      setQuotePinError(false)
       toast({ title: action === 'SUBMIT' ? 'Quotation submitted' : action === 'WITHDRAW' ? 'Quotation withdrawn' : 'Draft saved', description: data.message })
       await loadRfq()
     } catch {
@@ -419,6 +428,7 @@ function RfqDetailInner() {
         <CardContent className="p-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm font-bold text-primary">{rfq.number}</span>
+            <CopyButton value={rfq.number} label="Copy #" className="h-7 px-2" />
             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${RFQ_STATUS_BADGE[rfq.status] || 'bg-muted border-border'}`}>
               {rfq.status.replaceAll('_', ' ')}
             </span>
@@ -833,17 +843,20 @@ function RfqDetailInner() {
 
             {/* Submit / Draft / Withdraw controls */}
             {canQuote && (
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 pt-2 border-t">
-                <div className="space-y-1.5 w-full sm:w-56">
-                  <Label className="text-xs">6-digit PIN (required to submit)</Label>
-                  <Input
-                    type="password"
-                    inputMode="numeric"
-                    maxLength={6}
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pt-3 border-t">
+                <div className="w-full md:w-72">
+                  <PinOtpInput
                     value={pin}
-                    onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    placeholder="••••••"
-                    className="tracking-[0.35em] font-mono text-center"
+                    onChange={(next) => {
+                      setPin(next)
+                      if (quotePinError) setQuotePinError(false)
+                    }}
+                    masked
+                    allowReveal
+                    disabled={quoteBusy}
+                    error={quotePinError}
+                    label="6-digit PIN (required to submit)"
+                    idPrefix="quote-pin"
                   />
                 </div>
                 <div className="flex flex-wrap gap-2">
