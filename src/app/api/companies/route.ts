@@ -35,6 +35,65 @@ const companyPublicSelect = {
 
 const isSqlite = () => (process.env.DATABASE_URL || '').startsWith('file:')
 
+interface ReviewDiffSnapshot {
+  name?: string
+  tin?: string
+  tradeLicenceUrl?: string | null
+  otherDocumentsUrl?: string | null
+  status?: string
+  changedFields?: string[]
+}
+
+export interface CompanyReviewDiff {
+  action: 'COMPANY_REVERIFICATION_TRIGGERED' | 'COMPANY_RESUBMITTED'
+  createdAt: string
+  changedBy: string | null
+  changedFields: string[]
+  old: Omit<ReviewDiffSnapshot, 'changedFields'>
+  new: Omit<ReviewDiffSnapshot, 'changedFields'>
+}
+
+function safeParseSnapshot(raw: string | null): ReviewDiffSnapshot | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as ReviewDiffSnapshot) : null
+  } catch {
+    return null
+  }
+}
+
+function deriveChangedFields(
+  oldSnap: ReviewDiffSnapshot,
+  newSnap: ReviewDiffSnapshot
+): string[] {
+  if (Array.isArray(newSnap.changedFields) && newSnap.changedFields.length > 0) {
+    return newSnap.changedFields.filter((f): f is string => typeof f === 'string')
+  }
+  const fields: string[] = []
+  if (oldSnap.name !== undefined && newSnap.name !== undefined && oldSnap.name !== newSnap.name) {
+    fields.push('company name')
+  }
+  if (oldSnap.tin !== undefined && newSnap.tin !== undefined && oldSnap.tin !== newSnap.tin) {
+    fields.push('TIN')
+  }
+  if (
+    oldSnap.tradeLicenceUrl !== undefined &&
+    newSnap.tradeLicenceUrl !== undefined &&
+    oldSnap.tradeLicenceUrl !== newSnap.tradeLicenceUrl
+  ) {
+    fields.push('trade licence')
+  }
+  if (
+    oldSnap.otherDocumentsUrl !== undefined &&
+    newSnap.otherDocumentsUrl !== undefined &&
+    oldSnap.otherDocumentsUrl !== newSnap.otherDocumentsUrl
+  ) {
+    fields.push('certification / other documents')
+  }
+  return fields
+}
+
 // GET /api/companies - platform admins see all; company users see only their own company
 export async function GET(req: NextRequest): Promise<NextResponse> {
   try {
@@ -72,6 +131,64 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       orderBy: { createdAt: 'desc' },
       select: companyPublicSelect,
     })
+
+    // For platform admins, attach latest re-verification / resubmission diff to PENDING companies
+    if (isPlatformAdmin(user)) {
+      const pendingIds = companies.filter((c) => c.status === 'PENDING').map((c) => c.id)
+      if (pendingIds.length > 0) {
+        const logs = await prisma.activityLog.findMany({
+          where: {
+            companyId: { in: pendingIds },
+            entity: 'Company',
+            action: { in: ['COMPANY_REVERIFICATION_TRIGGERED', 'COMPANY_RESUBMITTED'] },
+          },
+          orderBy: { createdAt: 'desc' },
+          select: {
+            companyId: true,
+            action: true,
+            oldValue: true,
+            newValue: true,
+            createdAt: true,
+            user: { select: { fullName: true, email: true } },
+          },
+        })
+
+        const latestByCompany = new Map<string, CompanyReviewDiff>()
+        for (const log of logs) {
+          if (!log.companyId || latestByCompany.has(log.companyId)) continue
+          const oldSnap = safeParseSnapshot(log.oldValue)
+          const newSnap = safeParseSnapshot(log.newValue)
+          if (!oldSnap || !newSnap) continue
+          latestByCompany.set(log.companyId, {
+            action: log.action as 'COMPANY_REVERIFICATION_TRIGGERED' | 'COMPANY_RESUBMITTED',
+            createdAt: log.createdAt.toISOString(),
+            changedBy: log.user?.fullName || log.user?.email || null,
+            changedFields: deriveChangedFields(oldSnap, newSnap),
+            old: {
+              name: oldSnap.name,
+              tin: oldSnap.tin,
+              tradeLicenceUrl: oldSnap.tradeLicenceUrl,
+              otherDocumentsUrl: oldSnap.otherDocumentsUrl,
+              status: oldSnap.status,
+            },
+            new: {
+              name: newSnap.name,
+              tin: newSnap.tin,
+              tradeLicenceUrl: newSnap.tradeLicenceUrl,
+              otherDocumentsUrl: newSnap.otherDocumentsUrl,
+              status: newSnap.status,
+            },
+          })
+        }
+
+        return NextResponse.json(
+          companies.map((c) => ({
+            ...c,
+            latestReviewDiff: c.status === 'PENDING' ? latestByCompany.get(c.id) ?? null : null,
+          }))
+        )
+      }
+    }
 
     return NextResponse.json(companies)
   } catch (error) {

@@ -18,7 +18,24 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { FileUpload } from '@/components/upload/file-upload'
-import { Plus, RefreshCw, Phone, FileText, ExternalLink, AlertTriangle, Pencil } from 'lucide-react'
+import { Plus, RefreshCw, Phone, FileText, ExternalLink, AlertTriangle, Pencil, ArrowRight, History } from 'lucide-react'
+
+interface ReviewDiffSnapshot {
+  name?: string
+  tin?: string
+  tradeLicenceUrl?: string | null
+  otherDocumentsUrl?: string | null
+  status?: string
+}
+
+interface CompanyReviewDiff {
+  action: 'COMPANY_REVERIFICATION_TRIGGERED' | 'COMPANY_RESUBMITTED'
+  createdAt: string
+  changedBy: string | null
+  changedFields: string[]
+  old: ReviewDiffSnapshot
+  new: ReviewDiffSnapshot
+}
 
 interface Company {
   id: string
@@ -36,6 +53,7 @@ interface Company {
   status: string
   verificationDecision: string | null
   verificationReason: string | null
+  latestReviewDiff?: CompanyReviewDiff | null
   _count?: { users: number }
   createdAt: string
 }
@@ -365,9 +383,22 @@ export default function CompaniesPage() {
                       </div>
                     </td>
                     <td className="p-3.5">
-                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(company.status)}`}>
-                        {company.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(company.status)}`}>
+                          {company.status}
+                        </span>
+                        {isPlatformAdmin && company.status === 'PENDING' && company.latestReviewDiff && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${
+                              company.latestReviewDiff.action === 'COMPANY_RESUBMITTED'
+                                ? 'bg-info/12 text-info border-info/25'
+                                : 'bg-warning/15 text-warning border-warning/30'
+                            }`}
+                          >
+                            {company.latestReviewDiff.action === 'COMPANY_RESUBMITTED' ? 'Resubmitted' : 'Re-verify'}
+                          </span>
+                        )}
+                      </div>
                       {company.status === 'REJECTED' && company.verificationReason && (
                         <p className="text-xs text-destructive/90 mt-1 max-w-[200px] truncate" title={company.verificationReason}>
                           {company.verificationReason}
@@ -449,7 +480,7 @@ export default function CompaniesPage() {
       {/* Verification / Suspend / Restore Dialog (Platform Admin) */}
       {isPlatformAdmin && (
         <Dialog open={openDialog} onOpenChange={(open) => (open ? setOpenDialog(true) : closeDialog())}>
-          <DialogContent className="rounded-2xl max-w-lg">
+          <DialogContent className={dialogAction === 'verify' ? 'rounded-2xl max-w-2xl' : 'rounded-2xl max-w-lg'}>
             <DialogHeader>
               <DialogTitle>
                 {dialogAction === 'verify'
@@ -468,50 +499,224 @@ export default function CompaniesPage() {
             </DialogHeader>
 
             {dialogAction === 'verify' && selectedCompany && (
-              <div className="rounded-xl border bg-muted/40 p-4 space-y-2.5 text-sm">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{selectedCompany.name}</span>
-                  <span className="font-mono text-xs bg-background border px-2 py-0.5 rounded">
-                    TIN {selectedCompany.tin}
-                  </span>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  {selectedCompany.city} • {selectedCompany.address}
-                </p>
-                <div className="flex items-center gap-2 text-xs font-medium">
-                  <Phone className="h-3.5 w-3.5 text-primary" />
-                  <span>
-                    Call: {selectedCompany.contactName} —{' '}
-                    <a href={`tel:${selectedCompany.phone}`} className="text-primary underline">
-                      {selectedCompany.phone}
-                    </a>
-                  </span>
-                </div>
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {docUrl(selectedCompany.tradeLicenceUrl) && (
-                    <a
-                      href={docUrl(selectedCompany.tradeLicenceUrl)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+              <div className="space-y-3">
+                {selectedCompany.latestReviewDiff ? (() => {
+                  const diff = selectedCompany.latestReviewDiff
+                  const nameChanged =
+                    diff.old.name !== undefined && diff.new.name !== undefined && diff.old.name !== diff.new.name
+                  const tinChanged =
+                    diff.old.tin !== undefined && diff.new.tin !== undefined && diff.old.tin !== diff.new.tin
+                  const licenceChanged =
+                    diff.old.tradeLicenceUrl !== undefined &&
+                    diff.new.tradeLicenceUrl !== undefined &&
+                    diff.old.tradeLicenceUrl !== diff.new.tradeLicenceUrl
+                  const docsChanged =
+                    diff.old.otherDocumentsUrl !== undefined &&
+                    diff.new.otherDocumentsUrl !== undefined &&
+                    diff.old.otherDocumentsUrl !== diff.new.otherDocumentsUrl
+                  const hasAnyRow = nameChanged || tinChanged || licenceChanged || docsChanged
+                  const isResubmit = diff.action === 'COMPANY_RESUBMITTED'
+
+                  return (
+                    <div
+                      className={`rounded-xl border p-4 space-y-3 ${
+                        isResubmit
+                          ? 'border-info/30 bg-info/5'
+                          : 'border-warning/35 bg-warning/10'
+                      }`}
                     >
-                      <FileText className="h-3.5 w-3.5 text-primary" />
-                      View Trade Licence
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                  {docUrl(selectedCompany.otherDocumentsUrl) && (
-                    <a
-                      href={docUrl(selectedCompany.otherDocumentsUrl)!}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
-                    >
-                      <FileText className="h-3.5 w-3.5 text-primary" />
-                      Other Documents
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="space-y-0.5">
+                          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                            <History className={`h-3.5 w-3.5 ${isResubmit ? 'text-info' : 'text-warning'}`} />
+                            {isResubmit ? 'Rejected application resubmitted' : 'Re-verification requested — Changes detected'}
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {diff.changedBy ? `Updated by ${diff.changedBy} · ` : ''}
+                            {new Date(diff.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+                        {diff.changedFields.length > 0 && (
+                          <div className="flex flex-wrap gap-1">
+                            {diff.changedFields.map((field) => (
+                              <span
+                                key={field}
+                                className="rounded-full border bg-background px-2 py-0.5 text-xs font-medium capitalize text-foreground"
+                              >
+                                {field}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {hasAnyRow ? (
+                        <div className="rounded-lg border bg-background divide-y text-xs">
+                          <div className="grid grid-cols-12 gap-2 px-3 py-1.5 font-semibold text-muted-foreground bg-muted/40">
+                            <span className="col-span-3">Field</span>
+                            <span className="col-span-4">Previous</span>
+                            <span className="col-span-1 text-center" aria-hidden />
+                            <span className="col-span-4">Updated</span>
+                          </div>
+
+                          {nameChanged && (
+                            <div className="grid grid-cols-12 gap-2 px-3 py-2 items-center">
+                              <span className="col-span-3 font-medium">Company name</span>
+                              <span className="col-span-4 text-muted-foreground line-through break-words">
+                                {diff.old.name}
+                              </span>
+                              <ArrowRight className="col-span-1 h-3.5 w-3.5 text-muted-foreground mx-auto" />
+                              <span className="col-span-4 font-semibold text-foreground break-words">
+                                {diff.new.name}
+                              </span>
+                            </div>
+                          )}
+
+                          {tinChanged && (
+                            <div className="grid grid-cols-12 gap-2 px-3 py-2 items-center">
+                              <span className="col-span-3 font-medium">TIN</span>
+                              <span className="col-span-4 font-mono text-muted-foreground line-through">
+                                {diff.old.tin}
+                              </span>
+                              <ArrowRight className="col-span-1 h-3.5 w-3.5 text-muted-foreground mx-auto" />
+                              <span className="col-span-4 font-mono font-semibold text-foreground">
+                                {diff.new.tin}
+                              </span>
+                            </div>
+                          )}
+
+                          {licenceChanged && (
+                            <div className="grid grid-cols-12 gap-2 px-3 py-2 items-center">
+                              <span className="col-span-3 font-medium">Trade licence</span>
+                              <div className="col-span-4">
+                                {docUrl(diff.old.tradeLicenceUrl ?? null) ? (
+                                  <a
+                                    href={docUrl(diff.old.tradeLicenceUrl ?? null)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground underline"
+                                  >
+                                    View previous
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  <span className="text-muted-foreground">None</span>
+                                )}
+                              </div>
+                              <ArrowRight className="col-span-1 h-3.5 w-3.5 text-muted-foreground mx-auto" />
+                              <div className="col-span-4">
+                                {docUrl(diff.new.tradeLicenceUrl ?? null) ? (
+                                  <a
+                                    href={docUrl(diff.new.tradeLicenceUrl ?? null)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                  >
+                                    View updated
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  <span className="text-muted-foreground">Removed</span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {docsChanged && (
+                            <div className="grid grid-cols-12 gap-2 px-3 py-2 items-center">
+                              <span className="col-span-3 font-medium">Cert / Docs</span>
+                              <div className="col-span-4">
+                                {docUrl(diff.old.otherDocumentsUrl ?? null) ? (
+                                  <a
+                                    href={docUrl(diff.old.otherDocumentsUrl ?? null)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 text-muted-foreground hover:text-foreground underline"
+                                  >
+                                    View previous
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  <span className="text-muted-foreground">None</span>
+                                )}
+                              </div>
+                              <ArrowRight className="col-span-1 h-3.5 w-3.5 text-muted-foreground mx-auto" />
+                              <div className="col-span-4">
+                                {docUrl(diff.new.otherDocumentsUrl ?? null) ? (
+                                  <a
+                                    href={docUrl(diff.new.otherDocumentsUrl ?? null)!}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                                  >
+                                    View updated
+                                    <ExternalLink className="h-3 w-3" />
+                                  </a>
+                                ) : (
+                                  <span className="text-muted-foreground">Removed</span>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          No detailed field diff recorded for this submission.
+                        </p>
+                      )}
+                    </div>
+                  )
+                })() : (
+                  <div className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                    New registration — initial verification review
+                  </div>
+                )}
+
+                <div className="rounded-xl border bg-muted/40 p-4 space-y-2.5 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">{selectedCompany.name}</span>
+                    <span className="font-mono text-xs bg-background border px-2 py-0.5 rounded">
+                      TIN {selectedCompany.tin}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {selectedCompany.city} • {selectedCompany.address}
+                  </p>
+                  <div className="flex items-center gap-2 text-xs font-medium">
+                    <Phone className="h-3.5 w-3.5 text-primary" />
+                    <span>
+                      Call: {selectedCompany.contactName} —{' '}
+                      <a href={`tel:${selectedCompany.phone}`} className="text-primary underline">
+                        {selectedCompany.phone}
+                      </a>
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    {docUrl(selectedCompany.tradeLicenceUrl) && (
+                      <a
+                        href={docUrl(selectedCompany.tradeLicenceUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-primary" />
+                        View Current Trade Licence
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                    {docUrl(selectedCompany.otherDocumentsUrl) && (
+                      <a
+                        href={docUrl(selectedCompany.otherDocumentsUrl)!}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-accent"
+                      >
+                        <FileText className="h-3.5 w-3.5 text-primary" />
+                        Current Cert / Other Documents
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             )}

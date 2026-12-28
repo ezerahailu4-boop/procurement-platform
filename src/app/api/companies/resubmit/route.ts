@@ -131,14 +131,41 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       select: { id: true, name: true, status: true, type: true },
     })
 
+    const changedFields: string[] = []
+    if (updated.name !== company.name) changedFields.push('company name')
+    if (nextTin !== company.tin) changedFields.push('TIN')
+    if ((data.tradeLicenceUrl || company.tradeLicenceUrl) !== company.tradeLicenceUrl) {
+      changedFields.push('trade licence')
+    }
+    const nextOtherDocs =
+      data.otherDocumentsUrl !== undefined
+        ? data.otherDocumentsUrl || company.otherDocumentsUrl
+        : company.otherDocumentsUrl
+    if (nextOtherDocs !== company.otherDocumentsUrl) {
+      changedFields.push('certification / other documents')
+    }
+
     await logActivity({
       companyId: company.id,
       userId: user.id,
       action: 'COMPANY_RESUBMITTED',
       entity: 'Company',
       entityId: company.id,
-      oldValue: JSON.stringify({ name: company.name, tin: company.tin, status: 'REJECTED' }),
-      newValue: JSON.stringify({ name: updated.name, tin: nextTin, status: 'PENDING' }),
+      oldValue: JSON.stringify({
+        name: company.name,
+        tin: company.tin,
+        tradeLicenceUrl: company.tradeLicenceUrl,
+        otherDocumentsUrl: company.otherDocumentsUrl,
+        status: 'REJECTED',
+      }),
+      newValue: JSON.stringify({
+        name: updated.name,
+        tin: nextTin,
+        tradeLicenceUrl: data.tradeLicenceUrl || company.tradeLicenceUrl,
+        otherDocumentsUrl: nextOtherDocs,
+        status: 'PENDING',
+        changedFields,
+      }),
       channel: 'WEBSITE',
       ipAddress,
     })
