@@ -323,7 +323,7 @@ export default function TMAPage() {
               <p className="font-display text-sm font-bold leading-tight truncate">
                 {company?.name || 'TAF Procurement'}
               </p>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground leading-tight flex items-center gap-1.5">
+              <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground leading-tight flex items-center gap-1.5">
                 {platformUser ? (
                   <>
                     <span className="h-1.5 w-1.5 rounded-full bg-success" />
@@ -372,7 +372,7 @@ export default function TMAPage() {
             <BorderBeamFrame colorVariant="sunset" size="md" duration={6.5} strength={0.85}>
               <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-lg">
                 <div className="relative">
-                  <div className="inline-flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300 mb-2.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-orange-300 mb-2.5">
                     <Send className="h-3 w-3" />
                     Telegram Mini App
                   </div>
@@ -514,7 +514,7 @@ export default function TMAPage() {
                             <ClipboardPaste className="h-4 w-4" />
                           </Button>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           Find your code on the website under Settings → Telegram Linking.
                         </p>
                       </div>
@@ -601,7 +601,7 @@ export default function TMAPage() {
               <div className="relative overflow-hidden rounded-2xl bg-brand-panel p-5 text-white shadow-lg">
                 <div className="relative flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-orange-300">
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-orange-300">
                       {company?.type || 'COMPANY'} • {platformUser.role.replaceAll('_', ' ')}
                     </p>
                     <h1 className="font-display text-xl font-extrabold tracking-tight mt-1 truncate">
@@ -611,7 +611,7 @@ export default function TMAPage() {
                       {company?.name || 'TAF Workspace'}
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-300 shrink-0">
+                  <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-1 text-xs font-bold uppercase tracking-wide text-emerald-300 shrink-0">
                     <span className="taf-pulse-dot" />
                     {company?.status || 'ACTIVE'}
                   </span>
@@ -680,11 +680,11 @@ export default function TMAPage() {
                         <p className="text-xs font-semibold truncate">
                           {log.action.replaceAll('_', ' ')}
                         </p>
-                        <p className="text-[11px] text-muted-foreground truncate">
+                        <p className="text-xs text-muted-foreground truncate">
                           {log.user?.fullName || 'System'} • {log.channel}
                         </p>
                       </div>
-                      <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
+                      <span className="text-xs text-muted-foreground tabular-nums shrink-0">
                         {new Date(log.createdAt).toLocaleDateString()}
                       </span>
                     </div>
@@ -696,7 +696,7 @@ export default function TMAPage() {
         ) : tab === 'workspace' ? (
           <div key="tab-workspace" className="space-y-3 taf-page-enter">
             <div className="px-0.5">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
                 Navigation
               </p>
               <h2 className="font-display text-lg font-bold tracking-tight">Workspace</h2>
@@ -779,10 +779,10 @@ export default function TMAPage() {
                   <p className="font-display font-bold text-base truncate">{platformUser.fullName}</p>
                   <p className="text-xs text-muted-foreground truncate">{platformUser.email}</p>
                   <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
-                    <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusClass}`}>
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full border ${statusClass}`}>
                       {company?.status || 'ACTIVE'}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full border bg-success/12 text-success border-success/25">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full border bg-success/12 text-success border-success/25">
                       <span className="t-success-check" aria-hidden="true">
                         <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M5 13l4 4L19 7" />
@@ -813,7 +813,7 @@ export default function TMAPage() {
                   ).map((perm) => (
                     <span
                       key={perm}
-                      className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium"
+                      className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs font-medium"
                     >
                       {perm.replaceAll('_', ' ')}
                     </span>
@@ -896,7 +896,7 @@ function FeatureTile({ icon: Icon, label }: { icon: React.ElementType; label: st
       <div className="mx-auto h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
         <Icon className="h-4 w-4" />
       </div>
-      <p className="text-[10px] sm:text-[11px] font-semibold leading-tight">{label}</p>
+      <p className="text-xs sm:text-xs font-semibold leading-tight">{label}</p>
     </div>
   )
 }
@@ -924,7 +924,7 @@ function StatTile({
     <Card className="shadow-sm taf-card-hover">
       <CardContent className="p-4">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-medium text-muted-foreground truncate">{label}</span>
+          <span className="text-xs font-medium text-muted-foreground truncate">{label}</span>
           <span className={`h-7 w-7 rounded-lg flex items-center justify-center shrink-0 ${STAT_TONE[tone]}`}>
             <Icon className="h-3.5 w-3.5" />
           </span>
@@ -932,7 +932,7 @@ function StatTile({
         <div className="mt-2.5 text-xl font-extrabold font-display tracking-tight tabular-nums truncate">
           {typeof value === 'number' ? <NumberTicker value={value} duration={800} /> : value}
         </div>
-        {sub && <p className="text-[11px] text-muted-foreground mt-0.5 truncate">{sub}</p>}
+        {sub && <p className="text-xs text-muted-foreground mt-0.5 truncate">{sub}</p>}
       </CardContent>
     </Card>
   )
@@ -960,7 +960,7 @@ function WorkspaceRow({
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold leading-tight">{title}</p>
-        <p className="text-[11px] text-muted-foreground truncate mt-0.5">{desc}</p>
+        <p className="text-xs text-muted-foreground truncate mt-0.5">{desc}</p>
       </div>
       <ChevronRight className="h-4 w-4 text-muted-foreground shrink-0 transition-transform group-hover:translate-x-0.5" />
     </button>
@@ -982,7 +982,7 @@ function TabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
+      className={`flex flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors ${
         active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
       }`}
     >

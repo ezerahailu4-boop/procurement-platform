@@ -112,7 +112,7 @@ export function Navbar() {
                 >
                   {item.label}
                   {item.href === '/notifications' && unreadCount > 0 && (
-                    <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums">
+                    <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-1.5 py-0 text-xs font-bold leading-4 tabular-nums">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
@@ -133,7 +133,7 @@ export function Navbar() {
                   size="sm"
                   className="hidden md:flex items-center gap-2 rounded-lg h-9 pl-1.5 pr-3 bg-card"
                 >
-                  <span className="h-6 w-6 rounded-md bg-brand-gradient text-white text-[10px] font-bold flex items-center justify-center">
+                  <span className="h-6 w-6 rounded-md bg-brand-gradient text-white text-xs font-bold flex items-center justify-center">
                     {getInitials(user.fullName)}
                   </span>
                   <span className="max-w-[140px] truncate text-sm font-medium">
@@ -147,7 +147,7 @@ export function Navbar() {
                   <div className="flex flex-col space-y-0.5">
                     <span className="text-sm font-semibold">{user.fullName}</span>
                     <span className="text-xs text-muted-foreground truncate">{user.email}</span>
-                    <span className="mt-1.5 inline-flex w-fit rounded-md bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary tracking-wide">
+                    <span className="mt-1.5 inline-flex w-fit rounded-md bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary tracking-wide">
                       {user.role.replaceAll('_', ' ')}
                     </span>
                   </div>
@@ -237,7 +237,7 @@ export function Navbar() {
                   {item.label}
                 </span>
                 {item.href === '/notifications' && unreadCount > 0 && (
-                  <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-[10px] font-bold leading-none tabular-nums">
+                  <span className="t-badge-pop rounded-full bg-primary text-primary-foreground px-2 py-0.5 text-xs font-bold leading-none tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}

@@ -417,7 +417,7 @@ export default function LoginPage() {
                       )}
                     </Button>
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Ask your company administrator to fix and resubmit the application.
                     </p>
                   )}

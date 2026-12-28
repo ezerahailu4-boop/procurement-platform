@@ -115,7 +115,7 @@ export default function RfqsListPage() {
           <div className="absolute inset-0 bg-hero-glow opacity-60 pointer-events-none" />
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 <ClipboardList className="h-3 w-3" /> {isSupplier ? 'Invited Opportunities' : 'Requests for Quotation'}
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
@@ -135,7 +135,7 @@ export default function RfqsListPage() {
                     <Button variant="outline" size="sm" className="gap-1.5">
                       <PenLine className="h-4 w-4" /> Sign Queue
                       {waitSignCount > 0 && (
-                        <span className="rounded-full bg-warning text-warning-foreground px-1.5 text-[10px] font-bold">
+                        <span className="rounded-full bg-warning text-warning-foreground px-1.5 text-xs font-bold">
                           {waitSignCount}
                         </span>
                       )}
@@ -301,15 +301,15 @@ export default function RfqsListPage() {
                   <div className="space-y-2 min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-primary">{r.number}</span>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${RFQ_STATUS_BADGE[r.status] || 'bg-muted text-muted-foreground border-border'}`}>
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${RFQ_STATUS_BADGE[r.status] || 'bg-muted text-muted-foreground border-border'}`}>
                         {r.status.replaceAll('_', ' ')}
                       </span>
-                      <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                         {r.category.name}
                       </span>
                       {countdown && (
                         <span
-                          className={`rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                             countdown.urgent
                               ? 'bg-destructive/12 text-destructive border border-destructive/25'
                               : countdown.label === 'Closed'
@@ -321,7 +321,7 @@ export default function RfqsListPage() {
                         </span>
                       )}
                       {r.myQuotation && (
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${QUOTATION_STATUS_BADGE[r.myQuotation.status] || 'bg-muted border-border'}`}>
+                        <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${QUOTATION_STATUS_BADGE[r.myQuotation.status] || 'bg-muted border-border'}`}>
                           My quote: {r.myQuotation.number} ({r.myQuotation.status})
                         </span>
                       )}

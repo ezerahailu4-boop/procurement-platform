@@ -91,7 +91,7 @@ export default function TelegramLinkPage() {
     <div className="space-y-6 max-w-3xl">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-primary mb-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary mb-1">
             Integrations
           </p>
           <h1 className="font-display text-3xl font-bold tracking-tight">Telegram Linking</h1>

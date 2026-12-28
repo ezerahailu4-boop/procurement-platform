@@ -179,7 +179,7 @@ export default function ProductsCatalogPage() {
           <div className="absolute inset-0 bg-hero-glow opacity-60 pointer-events-none" />
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 <Package className="h-3 w-3" /> Verified Supplier Catalog
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Product Search</h1>
@@ -230,7 +230,7 @@ export default function ProductsCatalogPage() {
                 </button>
               )}
               {search.trim().length === 1 && (
-                <p className="text-[11px] text-muted-foreground mt-1">Type at least 2 characters to search.</p>
+                <p className="text-xs text-muted-foreground mt-1">Type at least 2 characters to search.</p>
               )}
             </div>
             <div className="md:col-span-3">
@@ -369,15 +369,15 @@ export default function ProductsCatalogPage() {
                   ) : (
                     <div className="flex flex-col items-center gap-1.5 text-muted-foreground">
                       <ImageOff className="h-7 w-7 opacity-50" />
-                      <span className="text-[11px]">No image</span>
+                      <span className="text-xs">No image</span>
                     </div>
                   )}
                   <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
-                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm bg-background/90 ${stockMeta.cls}`}>
+                    <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold backdrop-blur-sm bg-background/90 ${stockMeta.cls}`}>
                       {stockMeta.label}
                     </span>
                     {p.priceExpired && (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/90 text-destructive-foreground px-2 py-0.5 text-[10px] font-semibold">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/90 text-destructive-foreground px-2 py-0.5 text-xs font-semibold">
                         <AlertTriangle className="h-3 w-3" /> Price expired {new Date(p.validUntil).toLocaleDateString()}
                       </span>
                     )}
@@ -386,7 +386,7 @@ export default function ProductsCatalogPage() {
                     <Maximize2 className="h-3.5 w-3.5" />
                   </span>
                   {p.images.length > 1 && (
-                    <span className="absolute bottom-2 right-2 rounded-md bg-black/65 text-white px-2 py-0.5 text-[10px] font-semibold">
+                    <span className="absolute bottom-2 right-2 rounded-md bg-black/65 text-white px-2 py-0.5 text-xs font-semibold">
                       +{p.images.length - 1} photos
                     </span>
                   )}
@@ -404,7 +404,7 @@ export default function ProductsCatalogPage() {
                         {p.name}
                       </button>
                       {p.itemCode && (
-                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                           {p.itemCode}
                         </span>
                       )}
@@ -424,7 +424,7 @@ export default function ProductsCatalogPage() {
                   {/* Tier preview */}
                   <div className="rounded-lg border bg-muted/30 p-3 space-y-2.5 mt-auto">
                     <div className="flex items-center justify-between gap-2">
-                      <label className="text-[11px] font-medium text-muted-foreground">
+                      <label className="text-xs font-medium text-muted-foreground">
                         Preview qty ({p.unit.name})
                       </label>
                       <input
@@ -453,7 +453,7 @@ export default function ProductsCatalogPage() {
                             {p.currency} {formatEtb(estTotal)}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[11px] pt-0.5">
+                        <div className="flex items-center gap-1.5 text-xs pt-0.5">
                           <Truck className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                           {activeTier.deliveryType === 'FREE' ? (
                             <span className="font-bold text-success">Free delivery</span>
@@ -468,7 +468,7 @@ export default function ProductsCatalogPage() {
                   </div>
 
                   {/* Meta line */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <CheckCircle2 className="h-3 w-3" /> {VAT_LABEL[p.vatType] || p.vatType}
                     </span>
@@ -514,14 +514,14 @@ export default function ProductsCatalogPage() {
             <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
               <DialogHeader>
                 <div className="flex flex-wrap items-center gap-2 mb-1">
-                  <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${stockMeta.cls}`}>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${stockMeta.cls}`}>
                     {stockMeta.label}
                   </span>
-                  <span className="rounded bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  <span className="rounded bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                     {p.category.name}
                   </span>
                   {p.priceExpired && (
-                    <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-[10px] font-semibold text-destructive">
+                    <span className="inline-flex items-center gap-1 rounded-full border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive">
                       <AlertTriangle className="h-3 w-3" /> Price expired
                     </span>
                   )}
@@ -584,7 +584,7 @@ export default function ProductsCatalogPage() {
                     <div className="flex items-center justify-between">
                       <p className="text-xs font-semibold text-foreground">Volume Price Tiers ({p.currency})</p>
                       <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] text-muted-foreground">Qty:</span>
+                        <span className="text-xs text-muted-foreground">Qty:</span>
                         <input
                           type="number"
                           min={p.minOrderQty || 1}
@@ -614,7 +614,7 @@ export default function ProductsCatalogPage() {
                         )
                       })}
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {VAT_LABEL[p.vatType] || p.vatType} • Valid until {new Date(p.validUntil).toLocaleDateString()}
                     </p>
                   </div>

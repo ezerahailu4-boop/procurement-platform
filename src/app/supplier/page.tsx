@@ -353,11 +353,11 @@ export default function SupplierPage() {
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${getStatusBadgeClass(company?.status)}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide ${getStatusBadgeClass(company?.status)}`}
                   >
                     {company?.status || 'PENDING'}
                   </span>
-                  <span className="rounded-full border bg-background px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                  <span className="rounded-full border bg-background px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                     Supplier Storefront
                   </span>
                 </div>
@@ -372,7 +372,7 @@ export default function SupplierPage() {
 
             <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
               <div className="sm:text-right sm:pr-2 sm:border-r sm:border-border/80">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   Readiness
                 </p>
                 <p className="font-display text-lg sm:text-xl font-extrabold text-primary tabular-nums leading-tight">
@@ -443,7 +443,7 @@ export default function SupplierPage() {
                     />
                     <div className="min-w-0">
                       <p className="text-xs font-semibold text-foreground">Logo attached</p>
-                      <p className="text-[11px] text-muted-foreground">Click Save Storefront to persist changes</p>
+                      <p className="text-xs text-muted-foreground">Click Save Storefront to persist changes</p>
                     </div>
                   </div>
                   <button
@@ -572,7 +572,7 @@ export default function SupplierPage() {
                       >
                         <span className="block font-mono text-sm font-bold">{opt.value}</span>
                         <span
-                          className={`block text-[10px] mt-0.5 truncate ${
+                          className={`block text-xs mt-0.5 truncate ${
                             active ? 'text-primary-foreground/85' : 'text-muted-foreground'
                           }`}
                         >
@@ -767,14 +767,14 @@ export default function SupplierPage() {
                     <p className="font-display font-bold text-base truncate">
                       {company?.name || 'Your Company'}
                     </p>
-                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold mt-0.5 ${getStatusBadgeClass(company?.status)}`}>
+                    <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold mt-0.5 ${getStatusBadgeClass(company?.status)}`}>
                       Verified Supplier
                     </span>
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Categories Supplied
                   </p>
                   {selectedCategoryNames.length === 0 ? (
@@ -784,7 +784,7 @@ export default function SupplierPage() {
                       {selectedCategoryNames.map((name) => (
                         <span
                           key={name}
-                          className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-[11px] font-medium"
+                          className="rounded-md border border-border bg-muted/60 px-2 py-0.5 text-xs font-medium"
                         >
                           {name}
                         </span>
@@ -795,7 +795,7 @@ export default function SupplierPage() {
 
                 <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-border/70 text-xs">
                   <div>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Proforma
                     </span>
                     <span className="font-mono font-bold text-foreground tabular-nums">
@@ -803,7 +803,7 @@ export default function SupplierPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    <span className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Payment
                     </span>
                     <span className="font-semibold text-foreground">

@@ -44,7 +44,7 @@ export function TafLogo({
           {subtitle && (
             <span
               className={cn(
-                'block text-[10px] font-semibold uppercase tracking-[0.12em]',
+                'block text-xs font-semibold uppercase tracking-[0.12em]',
                 inverse ? 'text-stone-400' : 'text-muted-foreground'
               )}
             >

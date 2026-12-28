@@ -175,6 +175,21 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         },
       })
 
+      // Rule 5: A withdrawn quotation is final; a submitted quotation cannot return to draft.
+      if (existing?.status === 'WITHDRAWN') {
+        return NextResponse.json(
+          { error: 'A withdrawn quotation is final and cannot be edited, resubmitted, or withdrawn again.' },
+          { status: 400 }
+        )
+      }
+
+      if (data.action === 'DRAFT' && existing?.status === 'SUBMITTED') {
+        return NextResponse.json(
+          { error: 'A submitted quotation cannot return to draft. Edit and re-sign with your PIN, or withdraw before the deadline.' },
+          { status: 400 }
+        )
+      }
+
       if (data.action === 'WITHDRAW') {
         if (!existing || existing.status !== 'SUBMITTED') {
           return NextResponse.json({ error: 'No submitted quotation to withdraw.' }, { status: 400 })

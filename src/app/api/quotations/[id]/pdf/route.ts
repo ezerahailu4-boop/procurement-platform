@@ -42,12 +42,21 @@ export async function GET(
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    // NEVER expose quotation prices/PDF to buyers or platform admin before deadline
-    if (!isSupplierOwner && !isDeadlinePassed(q.rfq.deadline)) {
-      return NextResponse.json(
-        { error: 'Quotations are sealed until the RFQ deadline passes.' },
-        { status: 403 }
-      )
+    // Rule 6: NEVER expose quotation prices/PDF to buyers or platform admin before deadline,
+    // and NEVER expose DRAFT or WITHDRAWN quotations to them even after the deadline.
+    if (!isSupplierOwner) {
+      if (!isDeadlinePassed(q.rfq.deadline)) {
+        return NextResponse.json(
+          { error: 'Quotations are sealed until the RFQ deadline passes.' },
+          { status: 403 }
+        )
+      }
+      if (q.status !== 'SUBMITTED') {
+        return NextResponse.json(
+          { error: 'Only submitted quotations are visible after the deadline.' },
+          { status: 403 }
+        )
+      }
     }
 
     const rfqItemMap = new Map(q.rfq.items.map((it) => [it.id, it]))

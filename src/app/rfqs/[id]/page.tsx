@@ -416,10 +416,10 @@ function RfqDetailInner() {
         <CardContent className="p-6 space-y-4">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-sm font-bold text-primary">{rfq.number}</span>
-            <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${RFQ_STATUS_BADGE[rfq.status] || 'bg-muted border-border'}`}>
+            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${RFQ_STATUS_BADGE[rfq.status] || 'bg-muted border-border'}`}>
               {rfq.status.replaceAll('_', ' ')}
             </span>
-            <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+            <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
               {rfq.category.name}
             </span>
           </div>
@@ -452,7 +452,7 @@ function RfqDetailInner() {
                         }`}
                       />
                       <p
-                        className={`text-[11px] truncate ${
+                        className={`text-xs truncate ${
                           current
                             ? 'font-semibold text-primary'
                             : done
@@ -614,7 +614,7 @@ function RfqDetailInner() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span
-                    className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
+                    className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
                       s.decision === 'SIGNED'
                         ? 'bg-success/12 text-success border-success/25'
                         : 'bg-destructive/12 text-destructive border-destructive/25'
@@ -646,7 +646,7 @@ function RfqDetailInner() {
               <div className="flex items-center gap-2">
                 {rfq.myQuotation && (
                   <>
-                    <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${QUOTATION_STATUS_BADGE[rfq.myQuotation.status] || 'bg-muted border-border'}`}>
+                    <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${QUOTATION_STATUS_BADGE[rfq.myQuotation.status] || 'bg-muted border-border'}`}>
                       {rfq.myQuotation.status}
                     </span>
                     <a href={`/api/quotations/${rfq.myQuotation.id}/pdf`} target="_blank" rel="noreferrer" className="no-underline hover:no-underline">
@@ -681,7 +681,7 @@ function RfqDetailInner() {
                         <p className="text-xs text-muted-foreground">Qty: {it.quantity} {it.unit.name}</p>
                       </div>
                       <div className="col-span-7 sm:col-span-3 space-y-1">
-                        <Label className="text-[10px] text-muted-foreground">Unit price (ETB)</Label>
+                        <Label className="text-xs text-muted-foreground">Unit price (ETB)</Label>
                         <Input
                           type="number"
                           min="0.01"
@@ -693,7 +693,7 @@ function RfqDetailInner() {
                         />
                       </div>
                       <div className="col-span-5 sm:col-span-3 text-right">
-                        <p className="text-[10px] text-muted-foreground">Line total</p>
+                        <p className="text-xs text-muted-foreground">Line total</p>
                         <p className="text-sm font-bold tabular-nums">ETB {formatEtb(lt)}</p>
                       </div>
                     </div>

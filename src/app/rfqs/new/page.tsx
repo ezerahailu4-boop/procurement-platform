@@ -252,7 +252,7 @@ function NewRfqFormInner() {
                 ))}
               </select>
               {eligibleCount !== null && !eligibleWarning && (
-                <p className="text-[11px] text-success font-medium">
+                <p className="text-xs text-success font-medium">
                   {eligibleCount} active supplier(s) eligible in this category.
                 </p>
               )}
@@ -340,7 +340,7 @@ function NewRfqFormInner() {
           {items.map((it, idx) => (
             <div key={idx} className="grid grid-cols-12 gap-2 items-end rounded-lg border bg-muted/20 p-3">
               <div className="col-span-12 sm:col-span-6 space-y-1">
-                <Label className="text-[11px]">Description *</Label>
+                <Label className="text-xs">Description *</Label>
                 <Input
                   maxLength={300}
                   value={it.description}
@@ -349,7 +349,7 @@ function NewRfqFormInner() {
                 />
               </div>
               <div className="col-span-5 sm:col-span-2 space-y-1">
-                <Label className="text-[11px]">Qty *</Label>
+                <Label className="text-xs">Qty *</Label>
                 <Input
                   type="number"
                   min="0.01"
@@ -359,7 +359,7 @@ function NewRfqFormInner() {
                 />
               </div>
               <div className="col-span-6 sm:col-span-3 space-y-1">
-                <Label className="text-[11px]">Unit *</Label>
+                <Label className="text-xs">Unit *</Label>
                 <select
                   value={it.unitId}
                   onChange={(e) => updateItem(idx, { unitId: e.target.value })}

@@ -272,8 +272,8 @@ export async function PATCH(
         return NextResponse.json({ message: 'RFQ sent for signature.' })
       }
 
-      // Edit action — changing an RFQ in WAITING_SIGNATURE/REJECTED/OPEN returns to DRAFT & REMOVES signatures!
-      if (rfq.status === 'CANCELLED' || rfq.status === 'EVALUATING') {
+      // Rule 3: NO_QUOTES, EVALUATING and CANCELLED RFQs cannot be edited
+      if (['CANCELLED', 'EVALUATING', 'NO_QUOTES'].includes(rfq.status)) {
         return NextResponse.json({ error: `Cannot edit an RFQ in ${rfq.status} status.` }, { status: 400 })
       }
       if (rfq.status === 'OPEN' && isDeadlinePassed(rfq.deadline)) {
@@ -287,11 +287,19 @@ export async function PATCH(
       }
 
       const eligibleSuppliers = await findEligibleSuppliers(data.categoryId)
-      const stripSignatures = rfq.status === 'WAITING_SIGNATURE' || rfq.status === 'OPEN' || rfq.status === 'REJECTED'
+      const wasOpen = rfq.status === 'OPEN'
+      const previouslyInvited = wasOpen ? [...rfq.recipients] : []
+      const stripSignatures = rfq.status === 'WAITING_SIGNATURE' || wasOpen || rfq.status === 'REJECTED'
 
       await prisma.$transaction(async (tx) => {
         if (stripSignatures) {
           await tx.rfqSignature.deleteMany({ where: { rfqId: id } })
+        }
+        // Rule 2: Editing an OPEN RFQ clears invitations and quotations as well
+        if (wasOpen) {
+          await tx.quotationItem.deleteMany({ where: { quotation: { rfqId: id } } })
+          await tx.quotation.deleteMany({ where: { rfqId: id } })
+          await tx.rfqRecipient.deleteMany({ where: { rfqId: id } })
         }
         await tx.rfqItem.deleteMany({ where: { rfqId: id } })
         await tx.rfq.update({
@@ -315,6 +323,19 @@ export async function PATCH(
           },
         })
       })
+
+      // Rule 2: Notify all previously invited suppliers when an OPEN RFQ is edited & pulled back
+      if (wasOpen && previouslyInvited.length > 0) {
+        const uniqueSuppliers = Array.from(new Set(previouslyInvited.map((r) => r.supplierId)))
+        for (const supplierId of uniqueSuppliers) {
+          await notifyCompanyAdmins({
+            companyId: supplierId,
+            type: 'SYSTEM',
+            title: 'RFQ Edited & Withdrawn for Revision',
+            message: `${rfq.number} (${rfq.title}) was edited by the buyer and returned to draft. Previous invitations and quotes were cleared.`,
+          })
+        }
+      }
 
       await logActivity({
         companyId: rfq.companyId,

@@ -29,10 +29,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
+      // Rule 4: Only the buyer company's own signers can sign/reject its RFQ (no PLATFORM_ADMIN bypass)
       const isSigner =
         user.role === 'SIGNER' ||
         user.role === 'COMPANY_ADMIN' ||
-        user.role === 'PLATFORM_ADMIN' ||
         sessionUser.permissions.includes('SIGNER')
 
       if (!isSigner) {
@@ -108,8 +108,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             results.push({ rfqId, ok: false, error: 'RFQ not found.' })
             continue
           }
-          if (rfq.companyId !== user.companyId && user.role !== 'PLATFORM_ADMIN') {
-            results.push({ rfqId, number: rfq.number, ok: false, error: 'Not authorized for this RFQ.' })
+          if (rfq.companyId !== user.companyId) {
+            results.push({ rfqId, number: rfq.number, ok: false, error: 'Only the buyer company signers can sign this RFQ.' })
             continue
           }
           if (rfq.status !== 'WAITING_SIGNATURE') {
@@ -153,10 +153,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
               ipAddress,
             })
 
-            // Per Stage 2 spec: RFQ rejected notifies Purchaser (plus company admin)
+            // Rule 8: RFQ rejection notifies ONLY the purchaser (createdBy)
             await notifyCompanyUsers({
               companyId: rfq.companyId,
-              roles: ['COMPANY_ADMIN'],
+              roles: [],
               userIds: [rfq.createdBy],
               type: 'SYSTEM',
               title: 'RFQ Rejected by Signer',
@@ -173,46 +173,57 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             continue
           }
 
-          await prisma.rfqSignature.create({
-            data: {
-              rfqId: rfq.id,
-              userId: user.id,
-              decision: 'SIGNED',
-              signatureFile: sigSnapshot,
-              stampFile: stampSnapshot,
-            },
-          })
-
-          const signedCount =
-            rfq.signatures.filter((s) => s.decision === 'SIGNED').length + 1
-          let finalStatus = 'WAITING_SIGNATURE'
-
-          if (signedCount >= rfq.signaturesNeeded) {
-            finalStatus = 'OPEN'
-            const eligibleSuppliers = await findEligibleSuppliers(rfq.categoryId)
-
-            await prisma.$transaction(async (tx) => {
-              await tx.rfq.update({ where: { id: rfq.id }, data: { status: 'OPEN' } })
-              for (const sup of eligibleSuppliers) {
-                await tx.rfqRecipient.upsert({
-                  where: {
-                    rfqId_supplierId_round: {
+          // Rule 7: Atomic signature record + compare-and-swap open so last signature opens EXACTLY ONCE
+          const eligibleSuppliers = await findEligibleSuppliers(rfq.categoryId)
+          const txResult = await prisma.$transaction(async (tx) => {
+            await tx.rfqSignature.create({
+              data: {
+                rfqId: rfq.id,
+                userId: user.id,
+                decision: 'SIGNED',
+                signatureFile: sigSnapshot,
+                stampFile: stampSnapshot,
+              },
+            })
+            const signedCount = await tx.rfqSignature.count({
+              where: { rfqId: rfq.id, decision: 'SIGNED' },
+            })
+            let openedNow = false
+            if (signedCount >= rfq.signaturesNeeded) {
+              const cas = await tx.rfq.updateMany({
+                where: { id: rfq.id, status: 'WAITING_SIGNATURE' },
+                data: { status: 'OPEN' },
+              })
+              if (cas.count === 1) {
+                openedNow = true
+                for (const sup of eligibleSuppliers) {
+                  await tx.rfqRecipient.upsert({
+                    where: {
+                      rfqId_supplierId_round: {
+                        rfqId: rfq.id,
+                        supplierId: sup.id,
+                        round: rfq.round,
+                      },
+                    },
+                    create: {
                       rfqId: rfq.id,
                       supplierId: sup.id,
                       round: rfq.round,
+                      notifiedAt: new Date(),
                     },
-                  },
-                  create: {
-                    rfqId: rfq.id,
-                    supplierId: sup.id,
-                    round: rfq.round,
-                    notifiedAt: new Date(),
-                  },
-                  update: { notifiedAt: new Date() },
-                })
+                    update: { notifiedAt: new Date() },
+                  })
+                }
               }
-            })
+            }
+            return { signedCount, openedNow }
+          })
 
+          const finalStatus = txResult.openedNow || txResult.signedCount >= rfq.signaturesNeeded
+            ? 'OPEN'
+            : 'WAITING_SIGNATURE'
+
+          if (txResult.openedNow) {
             for (const sup of eligibleSuppliers) {
               await notifyCompanyAdmins({
                 companyId: sup.id,
@@ -222,6 +233,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
               })
             }
           }
+
+          const signedCount = txResult.signedCount
 
           await logActivity({
             companyId: rfq.companyId,

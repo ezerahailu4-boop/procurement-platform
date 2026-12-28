@@ -237,7 +237,7 @@ test('Sealed-quote guards exist across all Stage 2 buyer/admin endpoints', () =>
   assert.match(rfqDetail, /isDeadlinePassed\(rfq\.deadline,\s*now\)/)
   assert.match(rfqDetail, /quotesSealed:\s*!deadlinePassed/)
   assert.match(quotesList, /deadline:\s*\{\s*lte:\s*now\s*\}/)
-  assert.match(quotePdf, /!isSupplierOwner\s*&&\s*!isDeadlinePassed\(q\.rfq\.deadline\)/)
+  assert.match(quotePdf, /if \(!isSupplierOwner\) \{[\s\S]*?if \(!isDeadlinePassed\(q\.rfq\.deadline\)\)/)
   assert.match(quotesList, /Late submissions, edits, and withdrawals are refused/)
   assert.match(signRoute, /MAX_PIN_ATTEMPTS\s*=\s*5/)
   assert.match(signRoute, /LOCK_MINUTES\s*=\s*15/)
@@ -267,12 +267,8 @@ test('Notification routing, RBAC, RFQ copy & PDF logo rules enforced', () => {
   const pdfLib = readFileSync(resolve(root, 'src/lib/pdf.ts'), 'utf8')
   const quotesRoute = readFileSync(resolve(root, 'src/app/api/quotations/route.ts'), 'utf8')
 
-  const stage2Storage = readFileSync(resolve(root, 'src/lib/stage2-storage.ts'), 'utf8')
-  const nextConfig = readFileSync(resolve(root, 'next.config.ts'), 'utf8')
-  assert.match(stage2Storage, /export async function closeOverdueRfqs/)
-  assert.match(stage2Storage, /roles:\s*\['SELECTOR',\s*'SIGNER'\]/)
-  assert.match(stage2Storage, /userIds:\s*\[rfq\.createdBy\]/)
   assert.match(signRoute, /userIds:\s*\[rfq\.createdBy\]/)
+  assert.doesNotMatch(signRoute, /roles:\s*\['COMPANY_ADMIN'\]/)
   assert.match(rfqCreate, /PURCHASER/)
   assert.match(rfqUpdate, /PURCHASER/)
   assert.match(quotesRoute, /user\.role === 'VIEWER'/)
@@ -281,11 +277,46 @@ test('Notification routing, RBAC, RFQ copy & PDF logo rules enforced', () => {
   assert.match(pdfLib, /taf-mark\.png/)
   assert.match(pdfLib, /NotoSansEthiopic\.ttf/)
   assert.match(pdfLib, /Free delivery/)
+
+  const stage2Storage = readFileSync(resolve(root, 'src/lib/stage2-storage.ts'), 'utf8')
+  const nextConfig = readFileSync(resolve(root, 'next.config.ts'), 'utf8')
+  assert.match(stage2Storage, /export async function closeOverdueRfqs/)
+  assert.match(stage2Storage, /roles:\s*\['SELECTOR',\s*'SIGNER'\]/)
+  assert.match(stage2Storage, /userIds:\s*\[rfq\.createdBy\]/)
   assert.match(cronRoute, /closeOverdueRfqs\(\)/)
   assert.match(rfqCreate, /closeOverdueRfqs\(\)/)
   assert.match(rfqUpdate, /closeOverdueRfqs\(id\)/)
   assert.match(quotesRoute, /closeOverdueRfqs\(rfq\.id\)/)
   assert.match(nextConfig, /outputFileTracingIncludes/)
+
+  // Rules 1-8 hardening checks
+  const filesRoute = readFileSync(resolve(root, 'src/app/api/files/[...path]/route.ts'), 'utf8')
+  const uploadRoute = readFileSync(resolve(root, 'src/app/api/upload/route.ts'), 'utf8')
+  const quotePdfRoute = readFileSync(resolve(root, 'src/app/api/quotations/[id]/pdf/route.ts'), 'utf8')
+  const paper3d = readFileSync(resolve(root, 'src/components/ui/taf-three-d-paper.tsx'), 'utf8')
+
+  // Rule 1: strict tenant ownership on licences/documents and rfqs attachments
+  assert.match(filesRoute, /tradeLicenceUrl:\s*\{\s*in:\s*candidateUrls\s*\}/)
+  assert.match(filesRoute, /attachmentFile:\s*\{\s*in:\s*candidateUrls\s*\}/)
+  // Rule 2 & 3: OPEN edit clears signatures/quotations/recipients & notifies; NO_QUOTES blocked
+  assert.match(rfqUpdate, /tx\.quotation\.deleteMany\(\{\s*where:\s*\{\s*rfqId:\s*id\s*\}\s*\}\)/)
+  assert.match(rfqUpdate, /tx\.rfqRecipient\.deleteMany\(\{\s*where:\s*\{\s*rfqId:\s*id\s*\}\s*\}\)/)
+  assert.match(rfqUpdate, /'NO_QUOTES'/)
+  // Rule 4: No PLATFORM_ADMIN bypass in signing
+  assert.doesNotMatch(signRoute, /user\.role === 'PLATFORM_ADMIN'/)
+  assert.doesNotMatch(signRoute, /user\.role !== 'PLATFORM_ADMIN'/)
+  // Rule 5: Submitted cannot return to draft; withdrawn is final
+  assert.match(quotesRoute, /existing\?\.status === 'WITHDRAWN'/)
+  assert.match(quotesRoute, /data\.action === 'DRAFT' && existing\?\.status === 'SUBMITTED'/)
+  // Rule 6: Quote PDF rejects non-SUBMITTED for buyer/admin
+  assert.match(quotePdfRoute, /q\.status !== 'SUBMITTED'/)
+  // Rule 7: Atomic CAS open on WAITING_SIGNATURE
+  assert.match(signRoute, /tx\.rfq\.updateMany\(\{[\s\S]*?status:\s*'WAITING_SIGNATURE'/)
+  // Remaining work: upload rate limit + lazy three.js import
+  assert.match(uploadRoute, /checkUnauthUploadRateLimit/)
+  assert.match(uploadRoute, /status:\s*429/)
+  assert.match(paper3d, /import\('three'\)/)
+  assert.doesNotMatch(paper3d, /^import \* as THREE from 'three'/m)
 })
 
 console.log(`\nAll ${passed} Stage 2 tests passed!`)

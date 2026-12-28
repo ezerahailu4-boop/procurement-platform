@@ -115,7 +115,7 @@ export default function NotificationsPage() {
             <Bell className="h-4 w-4" />
             Notifications
             {unreadCount > 0 && (
-              <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-[10px] font-bold">
+              <span className="rounded-full bg-primary text-primary-foreground px-1.5 py-0.5 text-xs font-bold">
                 {unreadCount}
               </span>
             )}
@@ -160,12 +160,12 @@ export default function NotificationsPage() {
                       <div className="flex items-center gap-2 flex-wrap">
                         {!n.read && <span className="h-2 w-2 rounded-full bg-primary shrink-0" />}
                         <p className="font-semibold text-sm">{n.title}</p>
-                        <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold">
+                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
                           {n.type}
                         </span>
                         {n.telegramStatus !== 'SKIPPED' && (
                           <span
-                            className={`rounded-md border px-2 py-0.5 text-[10px] font-semibold tabular-nums ${
+                            className={`rounded-md border px-2 py-0.5 text-xs font-semibold tabular-nums ${
                               n.telegramStatus === 'SENT'
                                 ? 'bg-success/12 text-success border-success/25'
                                 : 'bg-destructive/12 text-destructive border-destructive/25'
@@ -176,7 +176,7 @@ export default function NotificationsPage() {
                         )}
                       </div>
                       <p className="text-sm text-muted-foreground">{n.message}</p>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         {new Date(n.createdAt).toLocaleString()}
                       </p>
                     </div>
@@ -236,7 +236,7 @@ export default function NotificationsPage() {
                               <div className="font-medium text-xs">
                                 {new Date(log.createdAt).toLocaleDateString()}
                               </div>
-                              <div className="text-[11px] text-muted-foreground">
+                              <div className="text-xs text-muted-foreground">
                                 {new Date(log.createdAt).toLocaleTimeString()}
                               </div>
                             </td>

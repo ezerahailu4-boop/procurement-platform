@@ -150,7 +150,7 @@ export default function SignQueuePage() {
         <div className="taf-stripe h-[3px] w-full" aria-hidden />
         <div className="p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-warning/35 bg-warning/10 px-2.5 py-0.5 text-[11px] font-semibold text-warning">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-warning/35 bg-warning/10 px-2.5 py-0.5 text-xs font-semibold text-warning">
               <PenLine className="h-3 w-3" /> Web-Only Secure PIN Signing
             </div>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Batch Sign Queue</h1>
@@ -234,19 +234,19 @@ export default function SignQueuePage() {
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-primary">{r.number}</span>
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
                             {r.category.name}
                           </span>
-                          <span className="text-[11px] font-semibold">
+                          <span className="text-xs font-semibold">
                             Signed {r.signedCount}/{r.signaturesNeeded}
                           </span>
                           {r.alreadySignedByMe && (
-                            <span className="rounded-full bg-success/12 text-success px-2 py-0.5 text-[10px] font-semibold">
+                            <span className="rounded-full bg-success/12 text-success px-2 py-0.5 text-xs font-semibold">
                               Signed by you
                             </span>
                           )}
                           {r.deadlinePassed && (
-                            <span className="rounded-full bg-destructive/12 text-destructive px-2 py-0.5 text-[10px] font-semibold">
+                            <span className="rounded-full bg-destructive/12 text-destructive px-2 py-0.5 text-xs font-semibold">
                               Deadline passed
                             </span>
                           )}
@@ -264,7 +264,7 @@ export default function SignQueuePage() {
                             <button
                               type="button"
                               onClick={() => setExpanded((prev) => ({ ...prev, [r.id]: !prev[r.id] }))}
-                              className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline"
+                              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                             >
                               {expanded[r.id] ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                               {expanded[r.id] ? 'Hide items' : `Preview ${r.items.length} item(s)`}

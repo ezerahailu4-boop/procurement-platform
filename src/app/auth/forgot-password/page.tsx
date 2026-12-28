@@ -128,7 +128,7 @@ export default function ForgotPasswordPage() {
             {step === 'request' ? (
               <>
                 <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-primary">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
                     <Mail className="h-3.5 w-3.5" />
                     Secure Verification
                   </div>
@@ -150,7 +150,7 @@ export default function ForgotPasswordPage() {
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                     />
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Delivered via Email (and Telegram if linked).
                     </p>
                   </div>
@@ -177,7 +177,7 @@ export default function ForgotPasswordPage() {
             ) : (
               <div className="space-y-5 taf-page-enter">
                 <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-success">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-success">
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Sent via {channel}
                   </div>

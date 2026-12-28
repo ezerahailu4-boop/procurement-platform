@@ -293,7 +293,7 @@ export default function SupplierProductsPage() {
           <div className="absolute inset-0 bg-hero-glow opacity-60 pointer-events-none" />
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
-              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                 <Store className="h-3 w-3" /> Supplier Catalog Manager
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">My Product Listings</h1>
@@ -448,7 +448,7 @@ export default function SupplierProductsPage() {
                   <ImageOff className="h-7 w-7 text-muted-foreground opacity-40" />
                 )}
                 <span
-                  className={`absolute top-2.5 right-2.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold backdrop-blur-sm bg-background/90 ${
+                  className={`absolute top-2.5 right-2.5 rounded-full border px-2 py-0.5 text-xs font-semibold backdrop-blur-sm bg-background/90 ${
                     p.visible
                       ? 'text-success border-success/30'
                       : 'text-muted-foreground border-border'
@@ -457,7 +457,7 @@ export default function SupplierProductsPage() {
                   {p.visible ? 'Visible' : 'Hidden'}
                 </span>
                 {p.priceExpired && (
-                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-destructive text-destructive-foreground px-2 py-0.5 text-[10px] font-semibold">
+                  <span className="absolute top-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-destructive text-destructive-foreground px-2 py-0.5 text-xs font-semibold">
                     <AlertTriangle className="h-3 w-3" /> Expired
                   </span>
                 )}
@@ -479,14 +479,14 @@ export default function SupplierProductsPage() {
                       <span className="font-semibold tabular-nums">
                         ETB {formatEtb(t.unitPrice)}
                       </span>
-                      <span className={`text-[11px] ${t.deliveryType === 'FREE' ? 'font-bold text-success' : 'text-muted-foreground'}`}>
+                      <span className={`text-xs ${t.deliveryType === 'FREE' ? 'font-bold text-success' : 'text-muted-foreground'}`}>
                         {t.deliveryType === 'FREE' ? 'Free delivery' : deliveryLabel(t.deliveryType, t.deliveryFee)}
                       </span>
                     </div>
                   ))}
                 </div>
 
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   MOQ: {p.minOrderQty} {p.unit.name} • Lead: {p.leadTimeDays}d • {p.images.length}/5 images • Valid until{' '}
                   {new Date(p.validUntil).toLocaleDateString()}
                 </p>
@@ -647,7 +647,7 @@ export default function SupplierProductsPage() {
                 {tiers.map((t, idx) => (
                   <div key={idx} className="grid grid-cols-12 gap-2 items-end rounded-lg border bg-muted/25 p-3">
                     <div className="col-span-6 sm:col-span-2 space-y-1">
-                      <Label className="text-[11px]">Min qty</Label>
+                      <Label className="text-xs">Min qty</Label>
                       <Input
                         required
                         type="number"
@@ -658,7 +658,7 @@ export default function SupplierProductsPage() {
                       />
                     </div>
                     <div className="col-span-6 sm:col-span-3 space-y-1">
-                      <Label className="text-[11px]">Unit price</Label>
+                      <Label className="text-xs">Unit price</Label>
                       <Input
                         required
                         type="number"
@@ -670,7 +670,7 @@ export default function SupplierProductsPage() {
                       />
                     </div>
                     <div className="col-span-6 sm:col-span-3 space-y-1">
-                      <Label className="text-[11px]">Delivery</Label>
+                      <Label className="text-xs">Delivery</Label>
                       <select
                         value={t.deliveryType}
                         onChange={(e) =>
@@ -686,7 +686,7 @@ export default function SupplierProductsPage() {
                       </select>
                     </div>
                     <div className="col-span-5 sm:col-span-3 space-y-1">
-                      <Label className="text-[11px]">Fee (ETB)</Label>
+                      <Label className="text-xs">Fee (ETB)</Label>
                       <Input
                         type="number"
                         min="0"

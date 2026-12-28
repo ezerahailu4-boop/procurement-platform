@@ -1,10 +1,26 @@
 import crypto from 'crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getSessionUser } from '@/lib/auth'
+import { getClientIP } from '@/lib/security'
 import { prisma } from '@/lib/prisma'
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024 // 5 MB (Vercel request cap is ~4.5 MB)
 const MAX_IMAGE_SIZE = 2 * 1024 * 1024 // 2 MB
+const UNAUTH_RATE_LIMIT = 15
+const UNAUTH_RATE_WINDOW_MS = 15 * 60 * 1000 // 15 minutes
+const unauthUploadHits = new Map<string, number[]>()
+
+function checkUnauthUploadRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {
+  const now = Date.now()
+  const recent = (unauthUploadHits.get(ip) || []).filter((ts) => now - ts < UNAUTH_RATE_WINDOW_MS)
+  if (recent.length >= UNAUTH_RATE_LIMIT) {
+    const oldest = recent[0]
+    return { allowed: false, retryAfterSec: Math.max(1, Math.ceil((UNAUTH_RATE_WINDOW_MS - (now - oldest)) / 1000)) }
+  }
+  recent.push(now)
+  unauthUploadHits.set(ip, recent)
+  return { allowed: true, retryAfterSec: 0 }
+}
 
 const ALLOWED_FOLDERS = new Set([
   'documents',
@@ -69,8 +85,15 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     // Permit unauthenticated uploads only for registration docs (licences/documents)
-    // or signer signatures when backed by a valid invite token
+    // or signer signatures when backed by a valid invite token — strictly rate-limited per IP.
     if (requestedFolder === 'signatures' && inviteToken) {
+      const rl = checkUnauthUploadRateLimit(getClientIP(req) || 'unknown')
+      if (!rl.allowed) {
+        return NextResponse.json(
+          { error: 'Too many upload attempts. Please try again later.' },
+          { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+        )
+      }
       const invited = await prisma.user.findFirst({
         where: { inviteToken, inviteExpires: { gt: new Date() }, status: 'INVITED' },
         select: { id: true },
@@ -82,6 +105,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       const user = await getSessionUser()
       if (!user) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+      }
+    } else {
+      const user = await getSessionUser()
+      if (!user) {
+        const rl = checkUnauthUploadRateLimit(getClientIP(req) || 'unknown')
+        if (!rl.allowed) {
+          return NextResponse.json(
+            { error: 'Too many upload attempts. Please try again later.' },
+            { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } }
+          )
+        }
       }
     }
 

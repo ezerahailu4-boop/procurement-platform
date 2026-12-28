@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from 'react'
-import * as THREE from 'three'
+import type * as ThreeNS from 'three'
 
 const TW = 1400
 const TH = 1660
@@ -355,7 +355,7 @@ void sheetPoint(vec2 q, out vec3 P, out vec3 NN){
   NN = normalize(cross(Tu, Tv));
 }`
 
-function createEnvTexture(isDark: boolean): THREE.CanvasTexture {
+function createEnvTexture(THREE: typeof ThreeNS, isDark: boolean): ThreeNS.CanvasTexture {
   const w = 1024
   const h = 512
   const c = document.createElement('canvas')
@@ -412,7 +412,15 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
     const isDesktop = window.matchMedia?.('(min-width: 1024px)').matches ?? true
     if (reduced || !isDesktop) return
 
-    let renderer: THREE.WebGLRenderer
+    let cancelled = false
+    let cleanup: (() => void) | null = null
+
+    // Lazy-load Three.js only when the desktop 3D scene is actually drawn
+    import('three')
+      .then((THREE) => {
+        if (cancelled) return
+
+    let renderer: ThreeNS.WebGLRenderer
     try {
       renderer = new THREE.WebGLRenderer({
         canvas,
@@ -441,7 +449,7 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
 
     const pmrem = new THREE.PMREMGenerator(renderer)
     pmrem.compileEquirectangularShader()
-    let envRT = pmrem.fromEquirectangular(createEnvTexture(currentDark))
+    let envRT = pmrem.fromEquirectangular(createEnvTexture(THREE, currentDark))
     scene.environment = envRT.texture
 
     const key = new THREE.DirectionalLight(0xfff6ec, currentDark ? 1.25 : 0.92)
@@ -522,7 +530,7 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
       transparent: true,
       alphaTest: 0.02,
       opacity: 1,
-    } as THREE.MeshPhysicalMaterialParameters)
+    } as ThreeNS.MeshPhysicalMaterialParameters)
 
     mat.onBeforeCompile = (sh) => {
       Object.assign(sh.uniforms, uni)
@@ -591,7 +599,7 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
       if (nextDark === currentDark || disposed) return
       currentDark = nextDark
       envRT.dispose()
-      envRT = pmrem.fromEquirectangular(createEnvTexture(currentDark))
+      envRT = pmrem.fromEquirectangular(createEnvTexture(THREE, currentDark))
       scene.environment = envRT.texture
       key.intensity = currentDark ? 1.25 : 0.92
       ambient.intensity = currentDark ? 0.42 : 0.72
@@ -762,7 +770,7 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
     }
     rafId = requestAnimationFrame(tick)
 
-    return () => {
+    cleanup = () => {
       disposed = true
       cancelAnimationFrame(rafId)
       themeObserver.disconnect()
@@ -782,6 +790,13 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
       envRT.dispose()
       pmrem.dispose()
       renderer.dispose()
+    }
+      })
+      .catch(() => {})
+
+    return () => {
+      cancelled = true
+      cleanup?.()
     }
   }, [])
 
@@ -813,7 +828,7 @@ export function TafThreeDPaper({ fallback }: { fallback: React.ReactNode }) {
 
       {/* Drag cue */}
       <div
-        className={`hidden lg:block pointer-events-none absolute inset-x-0 bottom-2 text-center text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground/75 transition-opacity duration-500 ${
+        className={`hidden lg:block pointer-events-none absolute inset-x-0 bottom-2 text-center text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/75 transition-opacity duration-500 ${
           webglReady && !hintUsed ? 'opacity-100' : 'opacity-0'
         }`}
       >

@@ -267,7 +267,7 @@ function ItemRow({
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <span
-          className={`text-[11px] px-2 py-0.5 rounded-full border font-semibold ${
+          className={`text-xs px-2 py-0.5 rounded-full border font-semibold ${
             item.active
               ? 'bg-success/12 text-success border-success/25'
               : 'bg-muted text-muted-foreground border-border'

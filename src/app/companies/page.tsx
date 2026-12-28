@@ -315,7 +315,7 @@ export default function CompaniesPage() {
                     </td>
                     <td className="p-3.5">
                       <span
-                        className={`px-2 py-0.5 rounded-full border text-[11px] font-semibold ${
+                        className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${
                           company.type === 'BUYER'
                             ? 'bg-info/12 text-info border-info/25'
                             : 'bg-primary/10 text-primary border-primary/25'
@@ -330,11 +330,11 @@ export default function CompaniesPage() {
                     </td>
                     <td className="p-3.5 font-mono text-xs">{company.tin}</td>
                     <td className="p-3.5">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColor(company.status)}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(company.status)}`}>
                         {company.status}
                       </span>
                       {company.status === 'REJECTED' && company.verificationReason && (
-                        <p className="text-[11px] text-destructive/90 mt-1 max-w-[200px] truncate" title={company.verificationReason}>
+                        <p className="text-xs text-destructive/90 mt-1 max-w-[200px] truncate" title={company.verificationReason}>
                           {company.verificationReason}
                         </p>
                       )}

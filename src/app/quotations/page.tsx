@@ -74,7 +74,7 @@ export default function QuotationsPage() {
       <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm">
         <div className="taf-stripe h-[3px] w-full" aria-hidden />
         <div className="p-6 sm:p-7 space-y-1">
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
             <FileText className="h-3 w-3" /> {supplierQuotes ? 'My Quotations & Proformas' : 'Sealed Quotation Vault'}
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Quotations</h1>
@@ -112,7 +112,7 @@ export default function QuotationsPage() {
                   <div className="space-y-1.5 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-xs font-bold text-primary">{q.number}</span>
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${QUOTATION_STATUS_BADGE[q.status] || 'bg-muted border-border'}`}>
+                      <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${QUOTATION_STATUS_BADGE[q.status] || 'bg-muted border-border'}`}>
                         {q.status}
                       </span>
                       <span className="text-xs text-muted-foreground">
@@ -139,7 +139,7 @@ export default function QuotationsPage() {
                         Total: {q.currency} {formatEtb(q.total)}
                       </span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Deadline: {formatAddisDateTime(q.rfq.deadline)} EAT • Valid until {new Date(q.validUntil).toLocaleDateString()} • {q.leadTimeDays}d lead
                     </p>
                   </div>
@@ -193,7 +193,7 @@ export default function QuotationsPage() {
                       <div className="space-y-1 min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-mono text-xs font-bold text-primary">{r.number}</span>
-                          <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${RFQ_STATUS_BADGE[r.status] || 'bg-muted border-border'}`}>
+                          <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${RFQ_STATUS_BADGE[r.status] || 'bg-muted border-border'}`}>
                             {r.status.replaceAll('_', ' ')}
                           </span>
                         </div>
@@ -203,7 +203,7 @@ export default function QuotationsPage() {
                       <div className="flex items-center gap-3">
                         <div className="text-right">
                           <p className="text-xl font-extrabold font-display tabular-nums">{r.submittedQuotes}</p>
-                          <p className="text-[11px] text-muted-foreground">submitted quote(s)</p>
+                          <p className="text-xs text-muted-foreground">submitted quote(s)</p>
                         </div>
                         <Link href={`/rfqs/${r.rfqId}`} className="no-underline hover:no-underline">
                           <Button variant="outline" size="sm" className="gap-1">

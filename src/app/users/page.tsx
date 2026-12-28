@@ -398,14 +398,14 @@ export default function UsersPage() {
                       <div className="text-xs text-muted-foreground">{u.email}</div>
                     </td>
                     <td className="p-3.5">
-                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-primary/10 text-primary">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-primary/10 text-primary">
                         {u.role}
                       </span>
                     </td>
                     <td className="p-3.5">
                       <div className="flex flex-wrap gap-1 max-w-xs">
                         {u.permissions.map((p) => (
-                          <span key={p} className="px-1.5 py-0.5 rounded text-[10px] border bg-background">
+                          <span key={p} className="px-1.5 py-0.5 rounded text-xs border bg-background">
                             {p}
                           </span>
                         ))}
@@ -417,7 +417,7 @@ export default function UsersPage() {
                       </span>
                     </td>
                     <td className="p-3.5">
-                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${statusColor(u.status)}`}>
+                      <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(u.status)}`}>
                         {u.status}
                       </span>
                     </td>

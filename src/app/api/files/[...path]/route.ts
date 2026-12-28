@@ -50,6 +50,41 @@ export async function GET(
       )
     }
 
+    // Rule 1: Strict tenant authorization on private company docs & RFQ attachments
+    const apiUrl = `/api/files/${folder}/${filename}`
+    const legacyUrl = `/uploads/${folder}/${filename}`
+    const candidateUrls = [apiUrl, legacyUrl]
+
+    if (!isPlatformAdmin(user)) {
+      if (folder === 'licences' || folder === 'documents') {
+        const owner = await prisma.company.findFirst({
+          where: {
+            OR: [
+              { tradeLicenceUrl: { in: candidateUrls } },
+              { otherDocumentsUrl: { in: candidateUrls } },
+            ],
+          },
+          select: { id: true },
+        })
+        if (!owner || owner.id !== user.companyId) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      } else if (folder === 'rfqs') {
+        const rfq = await prisma.rfq.findFirst({
+          where: { attachmentFile: { in: candidateUrls } },
+          select: {
+            companyId: true,
+            recipients: { select: { supplierId: true } },
+          },
+        })
+        const isBuyerOwner = rfq?.companyId === user.companyId
+        const isInvitedSupplier = rfq?.recipients.some((r) => r.supplierId === user.companyId)
+        if (!rfq || (!isBuyerOwner && !isInvitedSupplier)) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      }
+    }
+
     // 1. Primary: load persistent file from PostgreSQL
     let body: Buffer | null = null
     let contentType = 'application/octet-stream'

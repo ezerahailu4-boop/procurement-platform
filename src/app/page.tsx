@@ -152,7 +152,7 @@ export default function HomePage() {
 
                     <div className="p-5 sm:p-6 border-b border-border/80 flex items-center justify-between gap-3">
                       <TafLogo size={42} showWordmark subtitle="Verified Workspace" />
-                      <span className="inline-flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-success">
+                      <span className="inline-flex items-center gap-2 rounded-md border border-success/30 bg-success/10 px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-success">
                         <span className="taf-pulse-dot" />
                         Active
                       </span>
@@ -162,10 +162,10 @@ export default function HomePage() {
                       {/* Approval chain with sweeping progress rail */}
                       <div>
                         <div className="flex items-center justify-between mb-2">
-                          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">
                             Approval Chain
                           </p>
-                          <span className="text-[10px] font-semibold text-primary uppercase tracking-wider">
+                          <span className="text-xs font-semibold text-primary uppercase tracking-wider">
                             Live Workflow
                           </span>
                         </div>
@@ -180,10 +180,10 @@ export default function HomePage() {
                               key={item.role}
                               className={`rounded-lg border border-border/80 bg-muted/40 px-2 py-2 sm:px-3 sm:py-2.5 transition-colors ${item.cls}`}
                             >
-                              <span className="block text-[9px] sm:text-[10px] font-bold text-primary tabular-nums">
+                              <span className="block text-xs sm:text-xs font-bold text-primary tabular-nums">
                                 STEP 0{item.step}
                               </span>
-                              <span className="block text-[11px] sm:text-xs font-semibold text-foreground mt-0.5 truncate">
+                              <span className="block text-xs sm:text-xs font-semibold text-foreground mt-0.5 truncate">
                                 {item.role}
                               </span>
                             </div>
@@ -193,7 +193,7 @@ export default function HomePage() {
 
                       {/* Verification ledger */}
                       <div className="space-y-2.5 pt-1 border-t border-border/70">
-                        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground pt-3">
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground pt-3">
                           Compliance Checklist
                         </p>
                         {[
@@ -218,7 +218,7 @@ export default function HomePage() {
                           <p className="text-lg font-extrabold tracking-tight text-foreground tabular-nums">
                             <NumberTicker value={3} duration={700} delay={250} />
                           </p>
-                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Signing roles
                           </p>
                         </div>
@@ -226,7 +226,7 @@ export default function HomePage() {
                           <p className="text-lg font-extrabold tracking-tight text-foreground tabular-nums">
                             <NumberTicker value={6} duration={800} delay={320} />
                           </p>
-                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Digit PIN lock
                           </p>
                         </div>
@@ -234,7 +234,7 @@ export default function HomePage() {
                           <p className="text-lg font-extrabold tracking-tight text-primary tabular-nums">
                             <NumberTicker value={60} duration={950} delay={400} />
                           </p>
-                          <p className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                             Day audit log
                           </p>
                         </div>
@@ -244,7 +244,7 @@ export default function HomePage() {
                     {/* Anchored Telegram strip */}
                     <div className="bg-brand-panel px-5 sm:px-6 py-4 flex items-center justify-between gap-3 text-white">
                       <div className="min-w-0">
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-orange-300">
+                        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-orange-300">
                           Telegram Bot Connected
                         </p>
                         <p className="text-sm font-bold truncate">@tafprocurementbot</p>

@@ -252,7 +252,7 @@ export default function DashboardPage() {
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClass(companyStatus)}`}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClass(companyStatus)}`}
                 >
                   {companyStatus === 'ACTIVE' ? (
                     <CheckCircle2 className="h-3 w-3" />
@@ -261,7 +261,7 @@ export default function DashboardPage() {
                   )}
                   {companyStatus}
                 </span>
-                <span className="rounded-full border bg-background/80 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                <span className="rounded-full border bg-background/80 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
                   {isSupplier ? 'VERIFIED SUPPLIER' : stats.company?.type || 'COMPANY'}
                 </span>
               </div>
@@ -441,7 +441,7 @@ export default function DashboardPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-sm font-semibold text-foreground">{mod.title}</p>
-                    <span className="rounded bg-success/12 text-success border border-success/25 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider">
+                    <span className="rounded bg-success/12 text-success border border-success/25 px-1.5 py-0.5 text-xs font-bold uppercase tracking-wider">
                       {mod.badge}
                     </span>
                   </div>
@@ -515,7 +515,7 @@ export default function DashboardPage() {
                           {log.user?.fullName || 'System'} • {new Date(log.createdAt).toLocaleString()}
                         </p>
                       </div>
-                      <span className="rounded-md bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground shrink-0">
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground shrink-0">
                         {log.channel}
                       </span>
                     </div>
