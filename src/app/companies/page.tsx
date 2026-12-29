@@ -71,6 +71,7 @@ export default function CompaniesPage() {
   const [selectedCompany, setSelectedCompany] = useState<Company | null>(null)
   const [verificationReason, setVerificationReason] = useState('')
   const [tradeLicenceExpiry, setTradeLicenceExpiry] = useState('')
+  const [nowMs, setNowMs] = useState(0)
 
   const [editOpen, setEditOpen] = useState(false)
   const [editForm, setEditForm] = useState({
@@ -97,6 +98,7 @@ export default function CompaniesPage() {
       const res = await fetch(`/api/companies?${params}`)
       if (res.ok) {
         setCompanies(await res.json())
+        setNowMs(Date.now())
       } else {
         toast({ title: 'Error', description: 'Failed to load companies' })
       }
@@ -123,7 +125,11 @@ export default function CompaniesPage() {
     try {
       const expiryIso =
         decision === 'APPROVED' && tradeLicenceExpiry
-          ? new Date(tradeLicenceExpiry).toISOString()
+          ? new Date(
+              tradeLicenceExpiry.includes('T')
+                ? tradeLicenceExpiry
+                : `${tradeLicenceExpiry}T23:59:59+03:00`
+            ).toISOString()
           : undefined
 
       const res = await fetch('/api/companies', {
@@ -387,6 +393,11 @@ export default function CompaniesPage() {
                         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${statusColor(company.status)}`}>
                           {company.status}
                         </span>
+                        {company.tradeLicenceExpiry && nowMs > 0 && new Date(company.tradeLicenceExpiry).getTime() <= nowMs && (
+                          <span className="px-2 py-0.5 rounded-full border border-destructive/30 bg-destructive/12 text-destructive text-xs font-semibold">
+                            Licence expired
+                          </span>
+                        )}
                         {isPlatformAdmin && company.status === 'PENDING' && company.latestReviewDiff && (
                           <span
                             className={`px-2 py-0.5 rounded-full border text-xs font-semibold ${
@@ -399,6 +410,11 @@ export default function CompaniesPage() {
                           </span>
                         )}
                       </div>
+                      {company.tradeLicenceExpiry && (
+                        <p className={`text-xs mt-1 ${nowMs > 0 && new Date(company.tradeLicenceExpiry).getTime() <= nowMs ? 'text-destructive font-medium' : 'text-muted-foreground'}`}>
+                          Licence exp: {new Date(company.tradeLicenceExpiry).toLocaleDateString()}
+                        </p>
+                      )}
                       {company.status === 'REJECTED' && company.verificationReason && (
                         <p className="text-xs text-destructive/90 mt-1 max-w-[200px] truncate" title={company.verificationReason}>
                           {company.verificationReason}
@@ -724,13 +740,19 @@ export default function CompaniesPage() {
             <div className="space-y-4">
               {dialogAction === 'verify' && (
                 <div className="space-y-1.5">
-                  <Label>Trade licence expiry date (required to approve)</Label>
+                  <Label>Trade licence expiry date (required to approve — valid through end of day)</Label>
                   <Input
-                    type="datetime-local"
+                    type="date"
+                    min={nowMs > 0 ? new Date(nowMs).toISOString().slice(0, 10) : undefined}
                     value={tradeLicenceExpiry}
                     onChange={(e) => setTradeLicenceExpiry(e.target.value)}
                     className="rounded-xl"
                   />
+                  {tradeLicenceExpiry && nowMs > 0 && new Date(`${tradeLicenceExpiry}T23:59:59+03:00`).getTime() <= nowMs && (
+                    <p className="text-xs font-medium text-destructive">
+                      Choose a future expiry date so the company can participate in RFQs.
+                    </p>
+                  )}
                 </div>
               )}
               <div className="space-y-1.5">

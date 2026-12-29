@@ -222,6 +222,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         )
       }
 
+      if (data.decision === 'APPROVED' && data.tradeLicenceExpiry) {
+        const expiryDate = new Date(data.tradeLicenceExpiry)
+        if (Number.isNaN(expiryDate.getTime()) || expiryDate.getTime() <= Date.now()) {
+          return NextResponse.json(
+            { error: 'Trade licence expiry date must be in the future before approving.' },
+            { status: 400 }
+          )
+        }
+      }
+
       const updated = await prisma.company.update({
         where: { id: data.companyId },
         data: {

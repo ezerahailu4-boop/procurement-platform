@@ -3,7 +3,6 @@ import { Button } from '@/components/ui/button'
 import { TafLogo } from '@/components/ui/taf-logo'
 import { ThemeToggle } from '@/components/ui/theme-toggle'
 import { Reveal } from '@/components/ui/reveal'
-import { ScrollProgress } from '@/components/ui/scroll-progress'
 import { SpotlightCard } from '@/components/ui/spotlight-card'
 import { TiltCard } from '@/components/ui/tilt-card'
 import { TafThreeDPaper } from '@/components/ui/taf-three-d-paper'
@@ -65,7 +64,6 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
-        <ScrollProgress />
       </header>
 
       <main className="flex-1">

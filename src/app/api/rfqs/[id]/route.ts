@@ -5,7 +5,7 @@ import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
 import { canTransitionRfqStatus, isDeadlinePassed } from '@/lib/stage2-rules'
-import { getPlatformVatRate, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
+import { getPlatformVatRate, findEligibleSuppliers, diagnoseCategorySuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
 import { notifyCompanyAdmins, notifyCompanyUsers } from '@/lib/notifications'
 
 // GET /api/rfqs/[id] — STRICT SEALED QUOTE RULE:
@@ -86,6 +86,17 @@ export async function GET(
       })
     }
 
+    // Explain why 0 suppliers were invited (e.g., expired trade licences or suspended accounts)
+    const supplierDiagnostics =
+      (isOwner || admin) && rfq.recipients.length === 0
+        ? await diagnoseCategorySuppliers(rfq.categoryId).then((d) => ({
+            eligibleCount: d.eligible.length,
+            expiredCount: d.expiredCount,
+            suspendedCount: d.suspendedCount,
+            pendingOrRejectedCount: d.pendingOrRejectedCount,
+          }))
+        : null
+
     return NextResponse.json({
       id: rfq.id,
       number: rfq.number,
@@ -129,6 +140,7 @@ export async function GET(
         : [],
       quotesSealed: !deadlinePassed,
       quoteCount,
+      supplierDiagnostics,
       myQuotation,
       viewer: isOwner ? 'BUYER' : admin ? 'ADMIN' : 'SUPPLIER',
     })

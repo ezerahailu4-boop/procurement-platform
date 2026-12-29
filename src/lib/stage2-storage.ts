@@ -107,23 +107,53 @@ export async function nextQuotationNumber(companyId: string, prefix: string): Pr
  * profile includes the category can participate in RFQs.
  */
 export async function findEligibleSuppliers(categoryId: string) {
+  const { eligible } = await diagnoseCategorySuppliers(categoryId)
+  return eligible
+}
+
+/**
+ * Return eligible active suppliers in a category PLUS counts explaining why
+ * any other suppliers tagged with that category were skipped.
+ */
+export async function diagnoseCategorySuppliers(categoryId: string) {
   const all = await prisma.company.findMany({
     where: {
       type: 'SUPPLIER',
-      status: 'ACTIVE',
       supplierProfile: { isNot: null },
     },
     include: { supplierProfile: { select: { categories: true } } },
   })
   const now = new Date()
-  return all.filter((c) => {
-    if (isLicenceExpired(c.tradeLicenceExpiry, now)) return false
+  const matched = all.filter((c) => {
     const cats = (c.supplierProfile?.categories || '')
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean)
     return cats.includes(categoryId)
   })
+
+  const eligible = []
+  let expiredCount = 0
+  let suspendedCount = 0
+  let pendingOrRejectedCount = 0
+
+  for (const c of matched) {
+    if (c.status === 'SUSPENDED') {
+      suspendedCount++
+      continue
+    }
+    if (c.status !== 'ACTIVE') {
+      pendingOrRejectedCount++
+      continue
+    }
+    if (isLicenceExpired(c.tradeLicenceExpiry, now)) {
+      expiredCount++
+      continue
+    }
+    eligible.push(c)
+  }
+
+  return { eligible, expiredCount, suspendedCount, pendingOrRejectedCount }
 }
 
 /**

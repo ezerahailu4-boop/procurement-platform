@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { rfqCreateSchema } from '@/lib/stage2-validations'
-import { nextRfqNumber, findEligibleSuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
+import { nextRfqNumber, findEligibleSuppliers, diagnoseCategorySuppliers, closeOverdueRfqs } from '@/lib/stage2-storage'
 import { isDeadlinePassed, isLicenceExpired } from '@/lib/stage2-rules'
 import { notifyCompanyUsers } from '@/lib/notifications'
 
@@ -23,13 +23,22 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     const eligibleCategoryId = searchParams.get('eligibleCountCategoryId')?.trim() || ''
 
     if (eligibleCategoryId) {
-      const eligible = await findEligibleSuppliers(eligibleCategoryId)
+      const { eligible, expiredCount, suspendedCount, pendingOrRejectedCount } =
+        await diagnoseCategorySuppliers(eligibleCategoryId)
+      const skipReasons: string[] = []
+      if (expiredCount > 0) skipReasons.push(`${expiredCount} with expired trade licence`)
+      if (suspendedCount > 0) skipReasons.push(`${suspendedCount} suspended`)
+      if (pendingOrRejectedCount > 0) skipReasons.push(`${pendingOrRejectedCount} pending/rejected`)
+      const suffix = skipReasons.length > 0 ? ` (${skipReasons.join(', ')} skipped)` : ''
       return NextResponse.json({
         categoryId: eligibleCategoryId,
         count: eligible.length,
+        expiredCount,
+        suspendedCount,
+        pendingOrRejectedCount,
         warning:
           eligible.length < 3
-            ? `This category currently has only ${eligible.length} active supplier(s) with valid licences.`
+            ? `This category currently has ${eligible.length} eligible active supplier(s) with valid licences${suffix}.`
             : null,
       })
     }

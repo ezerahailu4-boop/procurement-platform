@@ -87,6 +87,12 @@ interface RfqDetail {
     notifiedAt: string | null
     supplier: { id: string; name: string; city: string; status: string }
   }[]
+  supplierDiagnostics?: {
+    eligibleCount: number
+    expiredCount: number
+    suspendedCount: number
+    pendingOrRejectedCount: number
+  } | null
   myQuotation: {
     id: string
     number: string
@@ -596,9 +602,39 @@ function RfqDetailInner() {
             </CardHeader>
             <CardContent>
               {rfq.recipients.length === 0 ? (
-                <p className="text-xs text-muted-foreground">
-                  Eligible active suppliers in {rfq.category.name} will be invited automatically once the final signature is applied.
-                </p>
+                <div className="space-y-2 text-xs">
+                  {['OPEN', 'EVALUATING', 'NO_QUOTES', 'CANCELLED'].includes(rfq.status) ? (
+                    <p className="text-muted-foreground">
+                      No suppliers were invited for {rfq.category.name}.
+                    </p>
+                  ) : (
+                    <p className="text-muted-foreground">
+                      Eligible active suppliers in {rfq.category.name} will be invited automatically once the final signature is applied.
+                    </p>
+                  )}
+                  {rfq.supplierDiagnostics &&
+                    (rfq.supplierDiagnostics.expiredCount > 0 ||
+                      rfq.supplierDiagnostics.suspendedCount > 0 ||
+                      rfq.supplierDiagnostics.pendingOrRejectedCount > 0) && (
+                      <div className="rounded-lg border border-warning/35 bg-warning/10 p-2.5 flex items-start gap-2 text-foreground">
+                        <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-warning" />
+                        <span>
+                          Skipped suppliers in this category:{' '}
+                          {[
+                            rfq.supplierDiagnostics.expiredCount > 0 &&
+                              `${rfq.supplierDiagnostics.expiredCount} with expired trade licence`,
+                            rfq.supplierDiagnostics.suspendedCount > 0 &&
+                              `${rfq.supplierDiagnostics.suspendedCount} suspended`,
+                            rfq.supplierDiagnostics.pendingOrRejectedCount > 0 &&
+                              `${rfq.supplierDiagnostics.pendingOrRejectedCount} pending/rejected`,
+                          ]
+                            .filter(Boolean)
+                            .join(', ')}
+                          .
+                        </span>
+                      </div>
+                    )}
+                </div>
               ) : (
                 <div className="space-y-1.5 max-h-48 overflow-y-auto">
                   {rfq.recipients.map((rec) => (
