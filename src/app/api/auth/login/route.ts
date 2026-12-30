@@ -1,3 +1,6 @@
+import crypto from 'crypto'
+import bcrypt from 'bcryptjs'
+import jwt from 'jsonwebtoken'
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
@@ -12,6 +15,8 @@ import {
 } from '@/lib/auth'
 import { logActivity, getClientIP } from '@/lib/security'
 import { loginSchema } from '@/lib/validations'
+import { isEmailConfigured, sendEmail } from '@/lib/email'
+import { sendTelegramNotificationWithRetry } from '@/lib/telegram'
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
@@ -84,6 +89,60 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
 
     await resetFailedLogin('user', user.id)
+
+    // Stage 3 spec: Two-step login (6-digit OTP via Email / Telegram) for PLATFORM_ADMIN
+    if (user.role === 'PLATFORM_ADMIN') {
+      const canEmail = isEmailConfigured()
+      const canTelegram = Boolean(user.telegramLinked && user.telegramChatId)
+      if (canEmail || canTelegram) {
+        const otp = String(crypto.randomInt(100000, 1000000))
+        const otpHash = await bcrypt.hash(otp, 10)
+        const channels: string[] = []
+
+        if (canTelegram && user.telegramChatId) {
+          const tg = await sendTelegramNotificationWithRetry({
+            chatId: user.telegramChatId,
+            text: `<b>Admin Login Verification Code</b>\n\nYour 6-digit code is: <code>${otp}</code>\nExpires in 10 minutes.`,
+          })
+          if (tg.sent) channels.push('Telegram')
+        }
+        if (canEmail) {
+          try {
+            await sendEmail({
+              to: user.email,
+              subject: 'Your TAF Admin Login Verification Code',
+              html: `<div style="font-family:sans-serif;max-width:460px;margin:0 auto;padding:24px;border:1px solid #e4ded5;border-radius:12px;"><h2 style="margin:0 0 12px 0;">Admin Two-Step Verification</h2><p style="font-size:14px;color:#4a3f38;">Enter this 6-digit code to complete your sign-in:</p><p style="font-size:32px;font-weight:800;letter-spacing:0.25em;color:#e65a0e;margin:18px 0;">${otp}</p><p style="font-size:12px;color:#7a6f66;">Expires in 10 minutes. Do not share this code.</p></div>`,
+              text: `Your TAF Admin login verification code is ${otp} (expires in 10 minutes).`,
+            })
+            channels.push('Email')
+          } catch (err) {
+            console.error('Admin 2FA email failed:', err)
+          }
+        }
+
+        if (channels.length > 0 && process.env.JWT_SECRET) {
+          await prisma.user.update({
+            where: { id: user.id },
+            data: {
+              adminOtpHash: otpHash,
+              adminOtpExpires: new Date(Date.now() + 10 * 60 * 1000),
+              adminOtpAttempts: 0,
+            },
+          })
+          const challengeToken = jwt.sign(
+            { userId: user.id, purpose: 'admin_2fa' },
+            process.env.JWT_SECRET,
+            { expiresIn: '10m' }
+          )
+          return NextResponse.json({
+            requiresAdmin2fa: true,
+            challengeToken,
+            channel: channels.join(' & '),
+            message: `Enter the 6-digit verification code sent via ${channels.join(' & ')}.`,
+          })
+        }
+      }
+    }
 
     const token = signToken({ userId: user.id, companyId: user.companyId })
     await setSessionCookie(token)

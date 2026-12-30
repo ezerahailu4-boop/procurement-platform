@@ -6,12 +6,22 @@ export const RFQ_STATUSES = [
   'OPEN',
   'REJECTED',
   'EVALUATING',
+  'AWAITING_SUPPLIER',
+  'AWARDED',
   'NO_QUOTES',
   'CANCELLED',
 ] as const
 export type RfqStatus = (typeof RFQ_STATUSES)[number]
 
-export const QUOTATION_STATUSES = ['DRAFT', 'SUBMITTED', 'WITHDRAWN'] as const
+export const QUOTATION_STATUSES = [
+  'DRAFT',
+  'SUBMITTED',
+  'WITHDRAWN',
+  'SELECTED',
+  'ACCEPTED',
+  'DECLINED',
+  'NOT_SELECTED',
+] as const
 export type QuotationStatus = (typeof QUOTATION_STATUSES)[number]
 
 export const VAT_TYPES = ['INCLUDED', 'EXCLUDED', 'EXEMPT'] as const
@@ -23,21 +33,27 @@ export type DeliveryType = (typeof DELIVERY_TYPES)[number]
 export const STOCK_STATUSES = ['IN_STOCK', 'ON_ORDER', 'OUT_OF_STOCK'] as const
 export type StockStatus = (typeof STOCK_STATUSES)[number]
 
-/** Strict Stage 2 RFQ status transitions (no others allowed) */
+/** Strict Stage 2 + Stage 3 RFQ status transitions (no others allowed) */
 const RFQ_TRANSITIONS: Record<string, Set<string>> = {
   DRAFT: new Set(['WAITING_SIGNATURE', 'CANCELLED']),
   WAITING_SIGNATURE: new Set(['OPEN', 'REJECTED', 'DRAFT', 'CANCELLED']),
   REJECTED: new Set(['DRAFT', 'CANCELLED']),
   OPEN: new Set(['EVALUATING', 'NO_QUOTES', 'CANCELLED']),
-  EVALUATING: new Set(['CANCELLED']),
+  EVALUATING: new Set(['AWAITING_SUPPLIER', 'OPEN', 'CANCELLED']),
+  AWAITING_SUPPLIER: new Set(['AWARDED', 'EVALUATING']),
+  AWARDED: new Set([]),
   NO_QUOTES: new Set(['OPEN', 'CANCELLED']),
   CANCELLED: new Set([]),
 }
 
-/** Strict Stage 2 Quotation status transitions (no others allowed) */
+/** Strict Stage 2 + Stage 3 Quotation status transitions (no others allowed) */
 const QUOTATION_TRANSITIONS: Record<string, Set<string>> = {
   DRAFT: new Set(['SUBMITTED']),
-  SUBMITTED: new Set(['SUBMITTED', 'WITHDRAWN']), // edit & re-sign before deadline
+  SUBMITTED: new Set(['SUBMITTED', 'WITHDRAWN', 'SELECTED', 'NOT_SELECTED']),
+  SELECTED: new Set(['ACCEPTED', 'DECLINED']),
+  ACCEPTED: new Set([]),
+  DECLINED: new Set([]),
+  NOT_SELECTED: new Set([]),
   WITHDRAWN: new Set([]),
 }
 

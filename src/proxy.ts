@@ -19,6 +19,7 @@ const PUBLIC_EXACT_PATHS = new Set([
   '/auth/accept-invite',
   '/api/auth/register',
   '/api/auth/login',
+  '/api/auth/admin-verify',
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
   '/api/auth/pin-reset',

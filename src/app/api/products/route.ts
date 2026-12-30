@@ -5,6 +5,7 @@ import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { productSchema } from '@/lib/stage2-validations'
 import { isLicenceExpired } from '@/lib/stage2-rules'
+import { getSupplierMetricsMap } from '@/lib/stage3-storage'
 
 const isSqlite = () => (process.env.DATABASE_URL || '').startsWith('file:')
 
@@ -138,7 +139,24 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       take: 200,
     })
 
-    return NextResponse.json(products.map(serializeProduct))
+    const metricsMap = await getSupplierMetricsMap(products.map((p) => p.companyId))
+
+    // Per Stage 3 spec: 3+ flagged cancellations in 90 days lower supplier search ranking
+    const serialized = products.map((p) => {
+      const m = metricsMap.get(p.companyId)
+      return {
+        ...serializeProduct(p),
+        supplierRating: m?.avgRating ?? null,
+        supplierReviewCount: m?.reviewCount ?? 0,
+        supplierPenalized: m?.penalized ?? false,
+      }
+    })
+
+    if (!mine) {
+      serialized.sort((a, b) => Number(a.supplierPenalized) - Number(b.supplierPenalized))
+    }
+
+    return NextResponse.json(serialized)
   } catch (error) {
     console.error('List products error:', error)
     return NextResponse.json({ error: 'Something went wrong. Try again.' }, { status: 500 })

@@ -82,6 +82,30 @@ export async function GET(
         if (!rfq || (!isBuyerOwner && !isInvitedSupplier)) {
           return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
         }
+      } else if (folder === 'payments') {
+        const ord = await prisma.order.findFirst({
+          where: { paymentAttachmentUrl: { in: candidateUrls } },
+          select: { buyerId: true, supplierId: true },
+        })
+        if (!ord || (ord.buyerId !== user.companyId && ord.supplierId !== user.companyId)) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
+      } else if (folder === 'disputes') {
+        const dispute = await prisma.dispute.findFirst({
+          where: {
+            OR: [
+              { attachmentUrl: { in: candidateUrls } },
+              { messages: { some: { attachmentUrl: { in: candidateUrls } } } },
+            ],
+          },
+          select: { order: { select: { buyerId: true, supplierId: true } } },
+        })
+        if (
+          !dispute ||
+          (dispute.order.buyerId !== user.companyId && dispute.order.supplierId !== user.companyId)
+        ) {
+          return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+        }
       }
     }
 

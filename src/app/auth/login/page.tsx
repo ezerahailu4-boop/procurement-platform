@@ -12,6 +12,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useToast } from '@/components/ui/toaster'
 import { TafLogo } from '@/components/ui/taf-logo'
+import { PinOtpInput } from '@/components/ui/pin-otp-input'
 import {
   CheckCircle2,
   ArrowRight,
@@ -20,6 +21,7 @@ import {
   AlertTriangle,
   RefreshCw,
   ArrowLeft,
+  ShieldCheck,
 } from 'lucide-react'
 
 const schema = z.object({
@@ -55,6 +57,15 @@ export default function LoginPage() {
   const [loadingResubmit, setLoadingResubmit] = useState(false)
   const [resubmitted, setResubmitted] = useState(false)
 
+  // Admin 2FA OTP challenge state
+  const [adminChallenge, setAdminChallenge] = useState<{
+    email: string
+    challengeToken: string
+    channel: string
+  } | null>(null)
+  const [adminOtp, setAdminOtp] = useState('')
+  const [adminOtpError, setAdminOtpError] = useState(false)
+
   const {
     register,
     handleSubmit,
@@ -78,6 +89,20 @@ export default function LoginPage() {
 
       if (res.ok) {
         const result = await res.json().catch(() => ({}))
+        if (result?.requiresAdmin2fa && result?.challengeToken) {
+          setAdminChallenge({
+            email: data.email,
+            challengeToken: result.challengeToken,
+            channel: result.channel || 'Email',
+          })
+          setAdminOtp('')
+          setAdminOtpError(false)
+          toast({
+            title: 'Verification required',
+            description: result.message || 'Enter the 6-digit code sent to your account.',
+          })
+          return
+        }
         if (result?.supplierProfileComplete === false) {
           router.push('/supplier?onboarding=1')
         } else {
@@ -185,6 +210,39 @@ export default function LoginPage() {
     }
   }
 
+  const handleAdminVerify = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!adminChallenge || adminOtp.length !== 6) {
+      setAdminOtpError(true)
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await fetch('/api/auth/admin-verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: adminChallenge.email,
+          challengeToken: adminChallenge.challengeToken,
+          code: adminOtp,
+        }),
+      })
+      const data = await res.json()
+      if (res.ok) {
+        router.push('/admin')
+        router.refresh()
+      } else {
+        setAdminOtpError(false)
+        requestAnimationFrame(() => setAdminOtpError(true))
+        toast({ title: 'Verification failed', description: data.error || 'Invalid code.' })
+      }
+    } catch {
+      toast({ title: 'Error', description: 'Something went wrong. Try again.' })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-background">
       {/* Left Brand Panel */}
@@ -230,7 +288,62 @@ export default function LoginPage() {
             <TafLogo size={38} showWordmark subtitle="B2B Trade Platform" />
           </Link>
 
-          {resubmitted ? (
+          {adminChallenge ? (
+            <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
+              <div className="taf-stripe h-[3px] w-full" aria-hidden />
+              <form onSubmit={handleAdminVerify} className="p-6 space-y-5">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.12em] text-primary">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Two-Step Admin Verification
+                  </div>
+                  <h2 className="font-display text-2xl font-bold tracking-tight">Enter 6-digit code</h2>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Sent via <strong>{adminChallenge.channel}</strong> to complete your platform admin sign-in.
+                  </p>
+                </div>
+
+                <PinOtpInput
+                  value={adminOtp}
+                  onChange={(next) => {
+                    setAdminOtp(next)
+                    if (adminOtpError) setAdminOtpError(false)
+                  }}
+                  disabled={submitting}
+                  error={adminOtpError}
+                  label="Verification code"
+                  idPrefix="admin-2fa"
+                />
+
+                <Button
+                  type="submit"
+                  variant="brand"
+                  disabled={submitting || adminOtp.length !== 6}
+                  className="w-full h-11 gap-2 font-semibold"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Verifying...
+                    </>
+                  ) : (
+                    <>
+                      Verify &amp; Sign In
+                      <ArrowRight className="h-4 w-4" />
+                    </>
+                  )}
+                </Button>
+
+                <button
+                  type="button"
+                  onClick={() => setAdminChallenge(null)}
+                  className="w-full text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+                >
+                  ← Use a different account
+                </button>
+              </form>
+            </div>
+          ) : resubmitted ? (
             <div className="rounded-2xl border border-success/30 bg-card p-6 shadow-sm space-y-4 text-center">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-success/15 text-success">
                 <CheckCircle2 className="h-6 w-6" />

@@ -389,6 +389,13 @@ function RfqDetailInner() {
           </a>
           {isBuyerOrAdmin && (
             <>
+              {rfq.deadlinePassed && ['EVALUATING', 'AWAITING_SUPPLIER', 'AWARDED', 'NO_QUOTES'].includes(rfq.status) && (
+                <Link href={`/rfqs/${rfq.id}/compare`} className="no-underline hover:no-underline">
+                  <Button variant="brand" size="sm" className="gap-1.5">
+                    <ShieldCheck className="h-4 w-4" /> Compare &amp; Award
+                  </Button>
+                </Link>
+              )}
               <Link href={`/rfqs/new?copyFrom=${encodeURIComponent(rfq.id)}`} className="no-underline hover:no-underline">
                 <Button variant="outline" size="sm" className="gap-1.5">
                   <Copy className="h-4 w-4" /> Copy

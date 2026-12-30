@@ -48,6 +48,13 @@ model Company {
   rfqInvitations    RfqRecipient[]
   quotations        Quotation[]
   sequences         SupplierSequence[]
+  buyerOrders       Order[]              @relation("BuyerOrders")
+  supplierOrders    Order[]              @relation("SupplierOrders")
+  baselinePrices    BaselinePrice[]
+  reviewsGiven      SupplierReview[]     @relation("ReviewBuyer")
+  reviewsReceived   SupplierReview[]     @relation("ReviewSupplier")
+  disputesOpened    Dispute[]            @relation("DisputeOpener")
+  cancellationReviews CancellationReview[] @relation("CancelReviewSupplier")
 
   @@map("companies")
   @@index([status])
@@ -88,6 +95,9 @@ model User {
   passwordResetOtpAttempts Int @default(0)
   pinResetToken     String?
   pinResetExpires   DateTime?
+  adminOtpHash      String?
+  adminOtpExpires   DateTime?
+  adminOtpAttempts  Int       @default(0)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
@@ -97,6 +107,8 @@ model User {
   rfqsCreated       Rfq[]          @relation("RfqCreator")
   rfqSignatures     RfqSignature[]
   quotationsSigned  Quotation[]    @relation("QuotationSigner")
+  disputeMessages   DisputeMessage[]
+  reviewsWritten    SupplierReview[] @relation("ReviewAuthor")
 
   @@map("users")
   @@index([companyId])
@@ -133,6 +145,7 @@ model Unit {
 
   products  Product[]
   rfqItems  RfqItem[]
+  baselinePrices BaselinePrice[]
 
   @@map("units")
   @@index([active])
@@ -170,12 +183,14 @@ model ActivityLog {
   userId    String?
   action    String
   entity    String
-  entityId  String?
-  oldValue  String?
-  newValue  String?
-  channel   String   // WEBSITE | TELEGRAM | API
-  ipAddress String?
-  createdAt DateTime @default(now())
+  entityId     String?
+  recordNumber String?
+  flagged      Boolean  @default(false)
+  oldValue     String?
+  newValue     String?
+  channel      String   // WEBSITE | TELEGRAM | API
+  ipAddress    String?
+  createdAt    DateTime @default(now())
 
   company   Company?  @relation(fields: [companyId], references: [id], onDelete: SetNull)
   user      User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
@@ -185,6 +200,8 @@ model ActivityLog {
   @@index([userId])
   @@index([createdAt])
   @@index([action])
+  @@index([recordNumber])
+  @@index([flagged])
 }
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -283,6 +300,7 @@ model Product {
   leadTimeDays  Int      @default(0)
   validUntil    DateTime
   visible       Boolean  @default(true)
+  isLocal       Boolean  @default(true)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -342,13 +360,22 @@ model Rfq {
   attachmentFile     String?
   deadline           DateTime
   signaturesNeeded   Int      @default(1)
-  status             String   @default("DRAFT") // DRAFT | WAITING_SIGNATURE | OPEN | REJECTED | EVALUATING | NO_QUOTES | CANCELLED
-  rejectionReason    String?
-  cancelReason       String?
-  round              Int      @default(1)
-  reminded24hSigners Boolean  @default(false)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  status                String    @default("DRAFT") // DRAFT | WAITING_SIGNATURE | OPEN | REJECTED | EVALUATING | AWAITING_SUPPLIER | AWARDED | NO_QUOTES | CANCELLED
+  rejectionReason       String?
+  cancelReason          String?
+  round                 Int       @default(1)
+  reminded24hSigners    Boolean   @default(false)
+  selectedQuotationId   String?
+  selectedBy            String?
+  selectionReason       String?
+  estimatedTransportCost Decimal? @db.Decimal(14, 2)
+  sameSignerAndSelector Boolean   @default(false)
+  awardedAt             DateTime?
+  awardExpiresAt        DateTime?
+  remindedAward24h      Boolean   @default(false)
+  remindedSelect48h     Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 
   company    Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
   creator    User           @relation("RfqCreator", fields: [createdBy], references: [id])
@@ -357,6 +384,7 @@ model Rfq {
   signatures RfqSignature[]
   recipients RfqRecipient[]
   quotations Quotation[]
+  orders     Order[]
 
   @@map("rfqs")
   @@index([companyId])
@@ -368,12 +396,14 @@ model Rfq {
 model RfqItem {
   id          String  @id @default(cuid())
   rfqId       String
-  description String
-  quantity    Decimal @db.Decimal(14, 2)
-  unitId      String
+  description     String
+  quantity        Decimal @db.Decimal(14, 2)
+  unitId          String
+  baselinePriceId String?
 
   rfq            Rfq             @relation(fields: [rfqId], references: [id], onDelete: Cascade)
   unit           Unit            @relation(fields: [unitId], references: [id])
+  baselinePrice  BaselinePrice?  @relation(fields: [baselinePriceId], references: [id], onDelete: SetNull)
   quotationItems QuotationItem[]
 
   @@map("rfq_items")
@@ -424,7 +454,7 @@ model Quotation {
   supplierId    String
   round         Int       @default(1)
   number        String
-  status        String    @default("DRAFT") // DRAFT | SUBMITTED | WITHDRAWN
+  status        String    @default("DRAFT") // DRAFT | SUBMITTED | WITHDRAWN | SELECTED | ACCEPTED | DECLINED | NOT_SELECTED
   currency      String    @default("ETB")
   subtotal      Decimal   @db.Decimal(14, 2)
   vatTotal      Decimal   @db.Decimal(14, 2)
@@ -436,6 +466,9 @@ model Quotation {
   validUntil    DateTime
   notes         String?
   submittedAt   DateTime?
+  awardedAt     DateTime?
+  respondedAt   DateTime?
+  declineReason String?
   signedBy      String?
   signatureFile String?
   stampFile     String?
@@ -446,6 +479,7 @@ model Quotation {
   supplier Company         @relation(fields: [supplierId], references: [id], onDelete: Cascade)
   signer   User?           @relation("QuotationSigner", fields: [signedBy], references: [id])
   items    QuotationItem[]
+  order    Order?
 
   @@unique([rfqId, supplierId, round])
   @@map("quotations")
@@ -469,4 +503,193 @@ model QuotationItem {
   @@map("quotation_items")
   @@index([quotationId])
   @@index([rfqItemId])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 3 — ORDERS, DELIVERY, PAYMENT REFERENCES & TIMELINE
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model Order {
+  id                     String    @id @default(cuid())
+  number                 String    @unique
+  rfqId                  String
+  quotationId            String    @unique
+  buyerId                String
+  supplierId             String
+  round                  Int       @default(1)
+  currency               String    @default("ETB")
+  subtotal               Decimal   @db.Decimal(14, 2)
+  vatTotal               Decimal   @db.Decimal(14, 2)
+  deliveryType           String    @default("NOT_OFFERED")
+  deliveryFee            Decimal   @default(0) @db.Decimal(14, 2)
+  estimatedTransportCost Decimal?  @db.Decimal(14, 2)
+  total                  Decimal   @db.Decimal(14, 2)
+  leadTimeDays           Int       @default(0)
+  paymentTerm            String    // BEFORE_DELIVERY | AFTER_DELIVERY
+  deliveryNeeded         Boolean   @default(true)
+  deliveryLocation       String?
+  status                 String    @default("OPEN") // OPEN | CLOSED | CANCELLED
+  deliveryStatus         String    @default("NOT_STARTED") // NOT_STARTED | PROCESSING | OUT_FOR_DELIVERY | DELIVERED
+  expectedDeliveryDate   DateTime?
+  deliveredAt            DateTime?
+  goodsReceivedAt        DateTime?
+  goodsReceivedByName    String?
+  goodsReceivedById      String?
+  // Per Stage 3 spec p.5: null for AFTER_DELIVERY orders (no payment status tracked, closes on goods received)
+  paymentStatus          String?   // UNPAID | SUBMITTED | CONFIRMED | NOT_FOUND | null
+  paymentReference       String?
+  paymentAttachmentUrl   String?
+  paymentSubmittedAt     DateTime?
+  paymentConfirmedAt     DateTime?
+  paymentNote            String?
+  remindedPayment24h     Boolean   @default(false)
+  cancelledAt            DateTime?
+  cancelledBy            String?
+  cancelledBySide        String?   // BUYER | SUPPLIER | ADMIN
+  cancelReason           String?
+  closedAt               DateTime?
+  closedBy               String?
+  closeReason            String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  rfq                Rfq                 @relation(fields: [rfqId], references: [id])
+  quotation          Quotation           @relation(fields: [quotationId], references: [id])
+  buyer              Company             @relation("BuyerOrders", fields: [buyerId], references: [id])
+  supplier           Company             @relation("SupplierOrders", fields: [supplierId], references: [id])
+  events             OrderEvent[]
+  cancellationReview CancellationReview?
+  disputes           Dispute[]
+  review             SupplierReview?
+
+  @@map("orders")
+  @@index([buyerId])
+  @@index([supplierId])
+  @@index([rfqId])
+  @@index([status])
+  @@index([deliveryStatus])
+  @@index([paymentStatus])
+  @@index([createdAt])
+}
+
+model OrderEvent {
+  id        String   @id @default(cuid())
+  orderId   String
+  actorId   String?
+  actorName String?
+  type      String
+  note      String?
+  createdAt DateTime @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("order_events")
+  @@index([orderId])
+  @@index([createdAt])
+}
+
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+// STAGE 3 — CANCELLATION REVIEW, DISPUTES, SUPPLIER REVIEWS & BASELINE PRICES
+// ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+model CancellationReview {
+  id           String    @id @default(cuid())
+  orderId      String    @unique
+  supplierId   String
+  status       String    @default("PENDING") // PENDING | ACCEPTED | FLAGGED
+  reason       String
+  decisionNote String?
+  reviewedBy   String?
+  reviewedAt   DateTime?
+  createdAt    DateTime  @default(now())
+
+  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  supplier Company @relation("CancelReviewSupplier", fields: [supplierId], references: [id])
+
+  @@map("cancellation_reviews")
+  @@index([supplierId])
+  @@index([status])
+  @@index([createdAt])
+}
+
+model Dispute {
+  id                String    @id @default(cuid())
+  number            String    @unique
+  orderId           String
+  openedByCompanyId String
+  openedByUserId    String
+  description       String
+  attachmentUrl     String?
+  status            String    @default("OPEN") // OPEN | IN_DISCUSSION | RESOLVED | REFERRED_TO_ARBITRATION
+  outcome           String?
+  resolvedBy        String?
+  resolvedAt        DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  order           Order            @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  openedByCompany Company          @relation("DisputeOpener", fields: [openedByCompanyId], references: [id])
+  messages        DisputeMessage[]
+
+  @@map("disputes")
+  @@index([orderId])
+  @@index([status])
+  @@index([openedByCompanyId])
+}
+
+model DisputeMessage {
+  id            String   @id @default(cuid())
+  disputeId     String
+  companyId     String?
+  userId        String
+  senderRole    String   // BUYER | SUPPLIER | ADMIN
+  body          String
+  attachmentUrl String?
+  createdAt     DateTime @default(now())
+
+  dispute Dispute @relation(fields: [disputeId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@map("dispute_messages")
+  @@index([disputeId])
+}
+
+model SupplierReview {
+  id         String   @id @default(cuid())
+  orderId    String   @unique
+  buyerId    String
+  supplierId String
+  userId     String
+  stars      Int
+  comment    String?
+  createdAt  DateTime @default(now())
+
+  order    Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  buyer    Company @relation("ReviewBuyer", fields: [buyerId], references: [id])
+  supplier Company @relation("ReviewSupplier", fields: [supplierId], references: [id])
+  author   User    @relation("ReviewAuthor", fields: [userId], references: [id])
+
+  @@map("supplier_reviews")
+  @@index([supplierId])
+  @@index([buyerId])
+}
+
+model BaselinePrice {
+  id        String   @id @default(cuid())
+  companyId String
+  item      String
+  unitId    String
+  unitPrice Decimal  @db.Decimal(14, 2)
+  vatType   String   // INCLUDED | EXCLUDED | EXEMPT
+  priceDate DateTime
+  usualDays Int      @default(0)
+  createdBy String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company  Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  unit     Unit      @relation(fields: [unitId], references: [id])
+  rfqItems RfqItem[]
+
+  @@map("baseline_prices")
+  @@index([companyId])
+  @@index([unitId])
 }

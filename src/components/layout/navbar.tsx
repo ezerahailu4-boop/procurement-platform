@@ -32,13 +32,19 @@ import {
   ClipboardList,
   FileText,
   PenLine,
+  PackageCheck,
+  Award,
+  Scale,
+  BarChart3,
+  TrendingDown,
+  History,
 } from 'lucide-react'
 
 const baseNavItems = [
   { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { href: '/products', label: 'Products', icon: Package },
   { href: '/rfqs', label: 'RFQs', icon: ClipboardList },
-  { href: '/quotations', label: 'Quotes', icon: FileText },
+  { href: '/orders', label: 'Orders', icon: PackageCheck },
   { href: '/companies', label: 'Companies', icon: Building2 },
   { href: '/users', label: 'Users', icon: Users },
   { href: '/notifications', label: 'Activity', icon: Bell },
@@ -154,6 +160,56 @@ export function Navbar() {
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
+                {user.role === 'PLATFORM_ADMIN' && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/admin" className="w-full text-foreground no-underline hover:no-underline">
+                      <ShieldCheck className="h-4 w-4 text-primary" />
+                      Admin Home
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                {companyType === 'SUPPLIER' && (
+                  <DropdownMenuItem asChild>
+                    <Link href="/awards" className="w-full text-foreground no-underline hover:no-underline">
+                      <Award className="h-4 w-4 text-muted-foreground" />
+                      Awards Waiting
+                    </Link>
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link href="/quotations" className="w-full text-foreground no-underline hover:no-underline">
+                    <FileText className="h-4 w-4 text-muted-foreground" />
+                    Quotations
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link href="/disputes" className="w-full text-foreground no-underline hover:no-underline">
+                    <Scale className="h-4 w-4 text-muted-foreground" />
+                    Disputes
+                  </Link>
+                </DropdownMenuItem>
+                {companyType !== 'SUPPLIER' && (
+                  <>
+                    <DropdownMenuItem asChild>
+                      <Link href="/baselines" className="w-full text-foreground no-underline hover:no-underline">
+                        <TrendingDown className="h-4 w-4 text-muted-foreground" />
+                        Baseline Prices
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/reports" className="w-full text-foreground no-underline hover:no-underline">
+                        <BarChart3 className="h-4 w-4 text-muted-foreground" />
+                        Reports
+                      </Link>
+                    </DropdownMenuItem>
+                  </>
+                )}
+                <DropdownMenuItem asChild>
+                  <Link href="/activity-logs" className="w-full text-foreground no-underline hover:no-underline">
+                    <History className="h-4 w-4 text-muted-foreground" />
+                    Activity Logs
+                  </Link>
+                </DropdownMenuItem>
                 {companyType !== 'SUPPLIER' && user.role !== 'PLATFORM_ADMIN' && (
                   <DropdownMenuItem asChild>
                     <Link href="/rfqs/sign" className="w-full text-foreground no-underline hover:no-underline">
@@ -248,6 +304,63 @@ export function Navbar() {
           <div className="border-t pt-2 mt-2 space-y-1">
             {user ? (
               <>
+                {user.role === 'PLATFORM_ADMIN' && (
+                  <Link
+                    href="/admin"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-primary hover:bg-accent no-underline hover:no-underline"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    Admin Home
+                  </Link>
+                )}
+                {companyType === 'SUPPLIER' && (
+                  <Link
+                    href="/awards"
+                    className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                  >
+                    <Award className="h-4 w-4" />
+                    Awards Waiting
+                  </Link>
+                )}
+                <Link
+                  href="/quotations"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                >
+                  <FileText className="h-4 w-4" />
+                  Quotations
+                </Link>
+                <Link
+                  href="/disputes"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                >
+                  <Scale className="h-4 w-4" />
+                  Disputes
+                </Link>
+                {companyType !== 'SUPPLIER' && (
+                  <>
+                    <Link
+                      href="/baselines"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                    >
+                      <TrendingDown className="h-4 w-4" />
+                      Baseline Prices
+                    </Link>
+                    <Link
+                      href="/reports"
+                      className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                    >
+                      <BarChart3 className="h-4 w-4" />
+                      Reports
+                    </Link>
+                  </>
+                )}
+                <Link
+                  href="/activity-logs"
+                  className="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground hover:bg-accent hover:text-foreground no-underline hover:no-underline"
+                >
+                  <History className="h-4 w-4" />
+                  Activity Logs
+                </Link>
                 {companyType !== 'SUPPLIER' && user.role !== 'PLATFORM_ADMIN' && (
                   <Link
                     href="/rfqs/sign"

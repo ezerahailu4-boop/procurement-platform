@@ -4,6 +4,7 @@ import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { isLicenceExpiringSoon } from '@/lib/stage2-rules'
 import { notifyCompanyAdmins, notifyCompanyRole, notifyPlatformAdmins } from '@/lib/notifications'
 import { closeOverdueRfqs } from '@/lib/stage2-storage'
+import { runStage3Reminders } from '@/lib/stage3-storage'
 
 // GET /api/cron/stage2-deadlines
 // Fail closed: requires Vercel Cron Bearer CRON_SECRET OR an authenticated PLATFORM_ADMIN session.
@@ -130,5 +131,14 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  return NextResponse.json({ ok: true, transitioned, remindedSigners, remindedSuppliers, licenceWarnings })
+  const stage3 = await runStage3Reminders()
+
+  return NextResponse.json({
+    ok: true,
+    transitioned,
+    remindedSigners,
+    remindedSuppliers,
+    licenceWarnings,
+    ...stage3,
+  })
 }
