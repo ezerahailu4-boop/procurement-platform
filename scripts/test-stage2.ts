@@ -308,8 +308,10 @@ test('Notification routing, RBAC, RFQ copy & PDF logo rules enforced', () => {
   // Rule 5: Submitted cannot return to draft; withdrawn is final
   assert.match(quotesRoute, /existing\?\.status === 'WITHDRAWN'/)
   assert.match(quotesRoute, /data\.action === 'DRAFT' && existing\?\.status === 'SUBMITTED'/)
-  // Rule 6: Quote PDF rejects non-SUBMITTED for buyer/admin
-  assert.match(quotePdfRoute, /q\.status !== 'SUBMITTED'/)
+  // Rule 6: Quote PDF rejects DRAFT/WITHDRAWN (only allows submitted/post-award statuses) for buyer/admin
+  assert.match(quotePdfRoute, /!buyerVisibleStatuses\.has\(q\.status\)/)
+  assert.doesNotMatch(quotePdfRoute, /'DRAFT'/)
+  assert.doesNotMatch(quotePdfRoute, /'WITHDRAWN'/)
   // Rule 7: Atomic CAS open on WAITING_SIGNATURE
   assert.match(signRoute, /tx\.rfq\.updateMany\(\{[\s\S]*?status:\s*'WAITING_SIGNATURE'/)
   // Remaining work: upload rate limit + lazy three.js import

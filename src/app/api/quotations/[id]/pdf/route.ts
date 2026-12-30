@@ -51,9 +51,16 @@ export async function GET(
           { status: 403 }
         )
       }
-      if (q.status !== 'SUBMITTED') {
+      const buyerVisibleStatuses = new Set([
+        'SUBMITTED',
+        'SELECTED',
+        'ACCEPTED',
+        'DECLINED',
+        'NOT_SELECTED',
+      ])
+      if (!buyerVisibleStatuses.has(q.status)) {
         return NextResponse.json(
-          { error: 'Only submitted quotations are visible after the deadline.' },
+          { error: 'Draft and withdrawn quotations are never visible to buyers or admins.' },
           { status: 403 }
         )
       }

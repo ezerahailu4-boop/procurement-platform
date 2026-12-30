@@ -96,7 +96,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       closedRfqIds.length > 0
         ? await prisma.quotation.groupBy({
             by: ['rfqId'],
-            where: { rfqId: { in: closedRfqIds }, status: 'SUBMITTED' },
+            where: {
+              rfqId: { in: closedRfqIds },
+              status: { in: ['SUBMITTED', 'SELECTED', 'ACCEPTED', 'DECLINED', 'NOT_SELECTED'] },
+            },
             _count: { _all: true },
           })
         : []

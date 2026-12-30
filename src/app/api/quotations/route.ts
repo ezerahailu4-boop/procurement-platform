@@ -91,7 +91,13 @@ export async function GET(): Promise<NextResponse> {
         title: true,
         status: true,
         deadline: true,
-        _count: { select: { quotations: { where: { status: 'SUBMITTED' } } } },
+        _count: {
+          select: {
+            quotations: {
+              where: { status: { in: ['SUBMITTED', 'SELECTED', 'ACCEPTED', 'DECLINED', 'NOT_SELECTED'] } },
+            },
+          },
+        },
       },
       orderBy: { deadline: 'desc' },
       take: 100,

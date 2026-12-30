@@ -82,7 +82,11 @@ export async function GET(
     let quoteCount: number | null = null
     if ((isOwner || admin) && deadlinePassed) {
       quoteCount = await prisma.quotation.count({
-        where: { rfqId: rfq.id, round: rfq.round, status: 'SUBMITTED' },
+        where: {
+          rfqId: rfq.id,
+          round: rfq.round,
+          status: { in: ['SUBMITTED', 'SELECTED', 'ACCEPTED', 'DECLINED', 'NOT_SELECTED'] },
+        },
       })
     }
 
