@@ -59,6 +59,7 @@ interface ProductItem {
   validUntil: string
   priceExpired: boolean
   visible: boolean
+  isLocal?: boolean
   category: { id: string; name: string }
   unit: { id: string; name: string }
   priceTiers: { id: string; minQty: number; unitPrice: number; deliveryType: 'FREE' | 'PAID' | 'NOT_OFFERED'; deliveryFee: number | null }[]
@@ -108,6 +109,7 @@ export default function SupplierProductsPage() {
   const [leadTimeDays, setLeadTimeDays] = useState('3')
   const [validUntil, setValidUntil] = useState('')
   const [visible, setVisible] = useState(true)
+  const [isLocal, setIsLocal] = useState(true)
   const [tiers, setTiers] = useState<TierForm[]>([emptyTier()])
   const [images, setImages] = useState<string[]>([])
 
@@ -151,6 +153,7 @@ export default function SupplierProductsPage() {
     setLeadTimeDays('3')
     setValidUntil(defaultValidUntil())
     setVisible(true)
+    setIsLocal(true)
     setTiers([emptyTier()])
     setImages([])
     setDialogOpen(true)
@@ -170,6 +173,7 @@ export default function SupplierProductsPage() {
     setLeadTimeDays(String(p.leadTimeDays))
     setValidUntil(p.validUntil.slice(0, 10))
     setVisible(p.visible)
+    setIsLocal(p.isLocal !== false)
     setTiers(
       p.priceTiers.length > 0
         ? p.priceTiers.map((t) => ({
@@ -202,6 +206,7 @@ export default function SupplierProductsPage() {
         leadTimeDays: Number(leadTimeDays),
         validUntil,
         visible,
+        isLocal,
         images,
         priceTiers: tiers.map((t) => ({
           minQty: Number(t.minQty),
@@ -757,15 +762,26 @@ export default function SupplierProductsPage() {
               )}
             </div>
 
-            <label className="flex items-center gap-2 text-sm cursor-pointer pt-1">
-              <input
-                type="checkbox"
-                checked={visible}
-                onChange={(e) => setVisible(e.target.checked)}
-                className="rounded border-input"
-              />
-              Visible to buyers immediately
-            </label>
+            <div className="flex flex-wrap gap-x-6 gap-y-2 pt-1">
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={visible}
+                  onChange={(e) => setVisible(e.target.checked)}
+                  className="rounded border-input"
+                />
+                Visible to buyers immediately
+              </label>
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isLocal}
+                  onChange={(e) => setIsLocal(e.target.checked)}
+                  className="rounded border-input"
+                />
+                Locally produced product
+              </label>
+            </div>
 
             <DialogFooter className="gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>

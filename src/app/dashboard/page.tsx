@@ -27,6 +27,32 @@ import {
   ClipboardList,
 } from 'lucide-react'
 
+interface Stage3SupplierStats {
+  kind: 'SUPPLIER'
+  newRfqs: number
+  awardsWaiting: number
+  ordersToDeliver: number
+  paymentsToConfirm: number
+  expiredPrices: number
+  avgRating: number | null
+  reviewCount: number
+  flagged90d: number
+}
+
+interface Stage3BuyerStats {
+  kind: 'BUYER'
+  waitingToSign: number
+  waitingToAward: number
+  openRfqs: number
+  nextDeadline: string | null
+  nextRfqNumber: string | null
+  ordersOpen: number
+  ordersClosed: number
+  ordersCancelled: number
+  lateOrders: number
+  missingPaymentRef: number
+}
+
 interface DashboardStats {
   company: { id: string; name: string; status: string; type: string; createdAt: string } | null
   stats: {
@@ -35,6 +61,7 @@ interface DashboardStats {
     telegramLinked: number
     recentActivity: number
   }
+  stage3?: Stage3SupplierStats | Stage3BuyerStats
 }
 
 interface SupplierProfileRecord {
@@ -378,6 +405,91 @@ export default function DashboardPage() {
           />
         </div>
       )}
+
+      {/* Stage 3 Operational Cards */}
+      {stats.stage3?.kind === 'SUPPLIER' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <Link href="/rfqs" className="no-underline hover:no-underline">
+            <MetricCard
+              label="New RFQs"
+              value={stats.stage3.newRfqs}
+              meta="Open invitations to quote"
+              icon={ClipboardList}
+              tone="primary"
+            />
+          </Link>
+          <Link href="/awards" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Awards Waiting"
+              value={stats.stage3.awardsWaiting}
+              meta="Accept or decline (48h)"
+              icon={CheckCircle2}
+              tone={stats.stage3.awardsWaiting > 0 ? 'primary' : 'success'}
+            />
+          </Link>
+          <Link href="/orders" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Deliver & Confirm"
+              value={`${stats.stage3.ordersToDeliver} / ${stats.stage3.paymentsToConfirm}`}
+              meta="Orders to deliver / payments"
+              icon={Truck}
+              tone="info"
+            />
+          </Link>
+          <Link href="/supplier/products" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Rating & Health"
+              value={stats.stage3.avgRating != null ? `${stats.stage3.avgRating} ★` : 'New'}
+              meta={`${stats.stage3.flagged90d} flag(s)/90d • ${stats.stage3.expiredPrices} expired price(s)`}
+              icon={AlertCircle}
+              tone={stats.stage3.flagged90d >= 3 || stats.stage3.expiredPrices > 0 ? 'primary' : 'success'}
+            />
+          </Link>
+        </div>
+      ) : stats.stage3?.kind === 'BUYER' ? (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+          <Link href="/rfqs" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Waiting for Me"
+              value={stats.stage3.waitingToSign + stats.stage3.waitingToAward}
+              meta={`${stats.stage3.waitingToSign} to sign • ${stats.stage3.waitingToAward} to award`}
+              icon={Clock}
+              tone={stats.stage3.waitingToSign + stats.stage3.waitingToAward > 0 ? 'primary' : 'success'}
+            />
+          </Link>
+          <Link href="/rfqs?status=OPEN" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Open RFQs"
+              value={stats.stage3.openRfqs}
+              meta={
+                stats.stage3.nextDeadline
+                  ? `Next: ${stats.stage3.nextRfqNumber} (${new Date(stats.stage3.nextDeadline).toLocaleDateString()})`
+                  : 'No active deadlines'
+              }
+              icon={ClipboardList}
+              tone="info"
+            />
+          </Link>
+          <Link href="/orders" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Orders & Late"
+              value={`${stats.stage3.ordersOpen} open`}
+              meta={`${stats.stage3.ordersClosed} closed • ${stats.stage3.lateOrders} late • ${stats.stage3.ordersCancelled} cancelled`}
+              icon={Package}
+              tone={stats.stage3.lateOrders > 0 ? 'primary' : 'success'}
+            />
+          </Link>
+          <Link href="/orders?status=OPEN" className="no-underline hover:no-underline">
+            <MetricCard
+              label="Missing Payment Ref"
+              value={stats.stage3.missingPaymentRef}
+              meta="Advance (pay-before) orders only"
+              icon={FileText}
+              tone={stats.stage3.missingPaymentRef > 0 ? 'primary' : 'success'}
+            />
+          </Link>
+        </div>
+      ) : null}
 
       {/* First-login Supplier Profile Prompt */}
       {isSupplier && !supplierProfileComplete && (

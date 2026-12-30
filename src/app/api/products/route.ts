@@ -25,6 +25,7 @@ function serializeProduct(p: {
   leadTimeDays: number
   validUntil: Date
   visible: boolean
+  isLocal: boolean
   createdAt: Date
   updatedAt: Date
   company: { id: string; name: string; city: string; status: string; tradeLicenceExpiry: Date | null; supplierProfile: { logoUrl: string | null } | null }
@@ -51,6 +52,7 @@ function serializeProduct(p: {
     validUntil: p.validUntil.toISOString(),
     priceExpired: p.validUntil.getTime() < now.getTime(),
     visible: p.visible,
+    isLocal: p.isLocal,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
     company: {
@@ -217,6 +219,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           leadTimeDays: data.leadTimeDays,
           validUntil: validUntilDate,
           visible: data.visible,
+          isLocal: data.isLocal,
           priceTiers: {
             create: data.priceTiers.map((t) => ({
               minQty: t.minQty,

@@ -27,6 +27,7 @@ export const productSchema = z.object({
   leadTimeDays: z.coerce.number().int().min(0, 'Lead time cannot be negative'),
   validUntil: z.string().min(1, 'Price validity date is required'),
   visible: z.boolean().default(true),
+  isLocal: z.boolean().default(true),
   priceTiers: z.array(priceTierSchema).min(1, 'Add at least one price level'),
   images: z
     .array(z.string().refine(isSafeUrl, 'Invalid image URL'))

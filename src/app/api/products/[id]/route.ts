@@ -127,6 +127,7 @@ export async function PATCH(
             leadTimeDays: data.leadTimeDays,
             validUntil: validUntilDate,
             visible: data.visible,
+            isLocal: data.isLocal,
             priceTiers: {
               create: data.priceTiers.map((t) => ({
                 minQty: t.minQty,

@@ -46,8 +46,19 @@ function ReportsInner() {
   )
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
+  const [categoryId, setCategoryId] = useState('ALL')
+  const [categories, setCategories] = useState<{ id: string; name: string }[]>([])
   const [report, setReport] = useState<BuyerReport | PlatformReport | null>(null)
   const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    fetch('/api/categories')
+      .then((r) => (r.ok ? r.json() : []))
+      .then((d) => {
+        if (Array.isArray(d)) setCategories(d)
+      })
+      .catch(() => {})
+  }, [])
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -55,6 +66,7 @@ function ReportsInner() {
       const qs = new URLSearchParams({ scope })
       if (from) qs.set('from', from)
       if (to) qs.set('to', to)
+      if (scope === 'buyer' && categoryId !== 'ALL') qs.set('categoryId', categoryId)
       const res = await fetch(`/api/reports?${qs}`)
       const json = await res.json()
       if (res.ok) setReport(json)
@@ -62,7 +74,7 @@ function ReportsInner() {
     } finally {
       setLoading(false)
     }
-  }, [scope, from, to, toast])
+  }, [scope, from, to, categoryId, toast])
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => void load())
@@ -73,6 +85,7 @@ function ReportsInner() {
     const qs = new URLSearchParams({ scope, format: 'csv' })
     if (from) qs.set('from', from)
     if (to) qs.set('to', to)
+    if (scope === 'buyer' && categoryId !== 'ALL') qs.set('categoryId', categoryId)
     window.open(`/api/reports?${qs}`, '_blank')
   }
 
@@ -118,6 +131,21 @@ function ReportsInner() {
             <Label className="text-xs">To</Label>
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
+          {scope === 'buyer' && (
+            <div className="space-y-1">
+              <Label className="text-xs">Category</Label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              >
+                <option value="ALL">All categories</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          )}
           <Button variant="outline" size="sm" onClick={() => void load()}>Apply</Button>
         </CardContent>
       </Card>
@@ -160,6 +188,84 @@ function ReportsInner() {
               </CardContent>
             </Card>
           </div>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Price Spread (Awarded vs Average vs Highest)</CardTitle>
+              <CardDescription>Submitted quotes on the same RFQ round. Price spread alone is not proof of savings.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {report.priceSpread.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Not enough data for this period.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40">
+                        <th className="p-2 text-left">RFQ</th>
+                        <th className="p-2 text-right">Awarded</th>
+                        <th className="p-2 text-right">Average</th>
+                        <th className="p-2 text-right">Highest</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.priceSpread.map((p) => (
+                        <tr key={p.rfqNumber} className="border-b last:border-0">
+                          <td className="p-2 font-mono font-bold text-primary">{p.rfqNumber}</td>
+                          <td className="p-2 text-right font-semibold tabular-nums">ETB {formatEtb(p.awarded)}</td>
+                          <td className="p-2 text-right tabular-nums">ETB {formatEtb(p.average)}</td>
+                          <td className="p-2 text-right tabular-nums">ETB {formatEtb(p.highest)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Verified Baseline Savings</CardTitle>
+              <CardDescription>Compared strictly on matching unit and VAT type: (baseline − awarded) × quantity.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {report.savings.rows.length === 0 ? (
+                <p className="text-xs text-muted-foreground">Link RFQ lines to Baseline Prices after the deadline to track verified savings.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b bg-muted/40">
+                        <th className="p-2 text-left">RFQ</th>
+                        <th className="p-2 text-left">Item</th>
+                        <th className="p-2 text-right">Baseline</th>
+                        <th className="p-2 text-right">Awarded</th>
+                        <th className="p-2 text-right">Qty</th>
+                        <th className="p-2 text-right">Savings</th>
+                        <th className="p-2 text-left">Price Date</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {report.savings.rows.map((s, idx) => (
+                        <tr key={`${s.rfqNumber}-${idx}`} className="border-b last:border-0">
+                          <td className="p-2 font-mono font-bold text-primary">{s.rfqNumber}</td>
+                          <td className="p-2 font-medium">{s.item}</td>
+                          <td className="p-2 text-right tabular-nums">ETB {formatEtb(s.baselineUnitPrice)}</td>
+                          <td className="p-2 text-right tabular-nums">ETB {formatEtb(s.awardedUnitPrice)}</td>
+                          <td className="p-2 text-right tabular-nums">{s.quantity}</td>
+                          <td className={`p-2 text-right font-bold tabular-nums ${s.savings >= 0 ? 'text-success' : 'text-destructive'}`}>
+                            ETB {formatEtb(s.savings)}
+                          </td>
+                          <td className="p-2 text-muted-foreground">{s.priceDate}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
