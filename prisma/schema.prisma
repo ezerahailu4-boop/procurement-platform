@@ -93,9 +93,12 @@ model User {
   passwordResetOtpHash String?
   passwordResetOtpExpires DateTime?
   passwordResetOtpAttempts Int @default(0)
-  pinResetToken     String?
-  pinResetExpires   DateTime?
-  adminOtpHash      String?
+  pinResetToken       String?
+  pinResetExpires     DateTime?
+  pinResetOtpHash     String?
+  pinResetOtpExpires  DateTime?
+  pinResetOtpAttempts Int       @default(0)
+  adminOtpHash        String?
   adminOtpExpires   DateTime?
   adminOtpAttempts  Int       @default(0)
   createdAt         DateTime @default(now())

@@ -89,11 +89,6 @@ export const acceptInviteSchema = z.object({
   phone: z.string().min(1, 'Phone with country code is required'),
   signatureImageUrl: z.string().optional(),
   pin: z.string().length(6, 'PIN must be 6 digits').regex(/^\d{6}$/, 'PIN must be 6 digits').optional(),
-}).refine((data) => {
-  // PIN is required for signers and selectors
-  return true
-}, {
-  message: 'PIN validation',
 })
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

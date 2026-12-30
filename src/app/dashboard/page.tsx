@@ -11,7 +11,6 @@ import { NumberTicker } from '@/components/affectui/number-ticker'
 import { Skeleton } from '@/components/affectui/shimmer-loader'
 import {
   Users,
-  ShieldCheck,
   Activity,
   Tag,
   Building2,

@@ -25,6 +25,7 @@ interface BuyerReport {
   }
   exceptions: { rfqNumber: string; type: string; detail: string }[]
   spend: { total: number; byCategory: { name: string; total: number }[]; bySupplier: { name: string; total: number }[] }
+  suppliers?: { id: string; name: string }[]
 }
 
 interface PlatformReport {
@@ -47,7 +48,9 @@ function ReportsInner() {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [categoryId, setCategoryId] = useState('ALL')
+  const [supplierId, setSupplierId] = useState('ALL')
   const [categories, setCategories] = useState<{ id: string; name: string }[]>([])
+  const [supplierOptions, setSupplierOptions] = useState<{ id: string; name: string }[]>([])
   const [report, setReport] = useState<BuyerReport | PlatformReport | null>(null)
   const [loading, setLoading] = useState(true)
 
@@ -67,14 +70,21 @@ function ReportsInner() {
       if (from) qs.set('from', from)
       if (to) qs.set('to', to)
       if (scope === 'buyer' && categoryId !== 'ALL') qs.set('categoryId', categoryId)
+      if (scope === 'buyer' && supplierId !== 'ALL') qs.set('supplierId', supplierId)
       const res = await fetch(`/api/reports?${qs}`)
       const json = await res.json()
-      if (res.ok) setReport(json)
-      else toast({ title: 'Error', description: json.error || 'Could not load report.' })
+      if (res.ok) {
+        setReport(json)
+        if (json.scope === 'buyer' && Array.isArray(json.suppliers) && supplierId === 'ALL') {
+          setSupplierOptions(json.suppliers)
+        }
+      } else {
+        toast({ title: 'Error', description: json.error || 'Could not load report.' })
+      }
     } finally {
       setLoading(false)
     }
-  }, [scope, from, to, categoryId, toast])
+  }, [scope, from, to, categoryId, supplierId, toast])
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => void load())
@@ -86,6 +96,7 @@ function ReportsInner() {
     if (from) qs.set('from', from)
     if (to) qs.set('to', to)
     if (scope === 'buyer' && categoryId !== 'ALL') qs.set('categoryId', categoryId)
+    if (scope === 'buyer' && supplierId !== 'ALL') qs.set('supplierId', supplierId)
     window.open(`/api/reports?${qs}`, '_blank')
   }
 
@@ -132,19 +143,34 @@ function ReportsInner() {
             <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
           {scope === 'buyer' && (
-            <div className="space-y-1">
-              <Label className="text-xs">Category</Label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="h-10 rounded-md border border-input bg-background px-3 text-sm"
-              >
-                <option value="ALL">All categories</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-            </div>
+            <>
+              <div className="space-y-1">
+                <Label className="text-xs">Category</Label>
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="ALL">All categories</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">Supplier</Label>
+                <select
+                  value={supplierId}
+                  onChange={(e) => setSupplierId(e.target.value)}
+                  className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="ALL">All suppliers</option>
+                  {supplierOptions.map((s) => (
+                    <option key={s.id} value={s.id}>{s.name}</option>
+                  ))}
+                </select>
+              </div>
+            </>
           )}
           <Button variant="outline" size="sm" onClick={() => void load()}>Apply</Button>
         </CardContent>

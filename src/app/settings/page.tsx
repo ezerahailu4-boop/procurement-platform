@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useState } from 'react'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Link } from '@/components/ui/link'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -19,9 +20,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import {
-  Mail,
   Phone,
-  Lock,
   PhoneIcon,
   ShieldAlert,
   RefreshCw,
@@ -47,6 +46,7 @@ export default function SettingsPage() {
   const [isLoading, setIsLoading] = useState(false)
   const [pinResetPassword, setPinResetPassword] = useState('')
   const [pinResetToken, setPinResetToken] = useState('')
+  const [pinResetCode, setPinResetCode] = useState('')
   const [pinResetNewPin, setPinResetNewPin] = useState('')
   const [vatRate, setVatRate] = useState('15')
   const [vatSaving, setVatSaving] = useState(false)
@@ -123,21 +123,25 @@ export default function SettingsPage() {
   }
 
   const handlePinResetConfirm = async () => {
-    if (!pinResetToken || !/^\d{6}$/.test(pinResetNewPin)) return
+    if ((!pinResetToken && !/^\d{6}$/.test(pinResetCode)) || !/^\d{6}$/.test(pinResetNewPin)) return
     setIsLoading(true)
     try {
+      const payload = pinResetCode.length === 6
+        ? { code: pinResetCode, newPin: pinResetNewPin }
+        : { token: pinResetToken, newPin: pinResetNewPin }
       const res = await fetch('/api/auth/pin-reset', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: pinResetToken, newPin: pinResetNewPin }),
+        body: JSON.stringify(payload),
       })
       const data = await res.json()
       if (res.ok) {
         toast({ title: 'Success', description: 'PIN reset successfully' })
         setPinResetToken('')
+        setPinResetCode('')
         setPinResetNewPin('')
       } else {
-        toast({ title: 'Error', description: data.error || 'Invalid or expired PIN reset token' })
+        toast({ title: 'Error', description: data.error || 'Invalid or expired PIN reset code/token' })
       }
     } catch {
       toast({ title: 'Error', description: 'Something went wrong. Try again.' })
@@ -427,11 +431,20 @@ export default function SettingsPage() {
                   Send Reset Link
                 </Button>
               </div>
-              <div className="space-y-3 pt-3 border-t">
+              <div className="space-y-4 pt-3 border-t">
+                <div className="w-full sm:w-72">
+                  <PinOtpInput
+                    value={pinResetCode}
+                    onChange={setPinResetCode}
+                    disabled={isLoading}
+                    label="6-digit reset code (from Email or Telegram)"
+                    idPrefix="settings-pin-otp"
+                  />
+                </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Reset token (auto-filled when opening link from Email/Telegram)</Label>
+                  <Label className="text-xs">Or link token (auto-filled from Email/Telegram link)</Label>
                   <Input
-                    placeholder="Paste reset token from email or Telegram"
+                    placeholder="Optional — only needed if using the link token"
                     value={pinResetToken}
                     onChange={(e) => setPinResetToken(e.target.value.trim())}
                     className="font-mono text-xs"
@@ -452,7 +465,7 @@ export default function SettingsPage() {
                   <Button
                     type="button"
                     variant="brand"
-                    disabled={isLoading || !pinResetToken || pinResetNewPin.length !== 6}
+                    disabled={isLoading || (!pinResetToken && pinResetCode.length !== 6) || pinResetNewPin.length !== 6}
                     onClick={handlePinResetConfirm}
                     className="sm:mb-0.5"
                   >
@@ -490,14 +503,16 @@ export default function SettingsPage() {
               </div>
 
               <div className="space-y-4">
-                <Button
-                  onClick={() => window.location.href = '/telegram-link'}
-                  disabled={isLoading}
-                  className="w-full"
-                >
-                  {user?.telegramLinked ? 'Manage Telegram Link' : 'Link Telegram Account'}
-                  <Phone className="h-4 w-4 ml-2" />
-                </Button>
+                <Link href="/telegram-link" className="block no-underline hover:no-underline">
+                  <Button
+                    type="button"
+                    disabled={isLoading}
+                    className="w-full"
+                  >
+                    {user?.telegramLinked ? 'Manage Telegram Link' : 'Link Telegram Account'}
+                    <Phone className="h-4 w-4 ml-2" />
+                  </Button>
+                </Link>
 
                 {user?.telegramLinked && (
                   <Button

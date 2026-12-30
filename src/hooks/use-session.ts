@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback } from 'react'
+import { useRouter } from 'next/navigation'
 
 export type SessionUser = {
   id: string
@@ -13,6 +14,7 @@ export type SessionUser = {
 }
 
 export function useSession() {
+  const router = useRouter()
   const [user, setUser] = useState<SessionUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -42,8 +44,9 @@ export function useSession() {
   const logout = useCallback(async () => {
     await fetch('/api/auth/login', { method: 'DELETE' })
     setUser(null)
-    window.location.href = '/auth/login'
-  }, [])
+    router.push('/auth/login')
+    router.refresh()
+  }, [router])
 
   return { user, logout, isLoading }
 }

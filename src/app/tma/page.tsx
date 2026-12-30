@@ -47,6 +47,10 @@ import {
   ClipboardList,
   FileText,
   PenLine,
+  Award,
+  PackageCheck,
+  Scale,
+  BarChart3,
 } from 'lucide-react'
 
 interface PlatformUser {
@@ -740,6 +744,42 @@ export default function TMAPage() {
                   desc={company?.type === 'SUPPLIER' ? 'Your drafts & submitted proformas' : 'Sealed vault & closed RFQ counts'}
                   onClick={() => navigate('/quotations')}
                 />
+                {company?.type === 'SUPPLIER' && (
+                  <WorkspaceRow
+                    icon={Award}
+                    title="Awards Waiting"
+                    desc="Accept or decline selected awards"
+                    onClick={() => navigate('/awards')}
+                  />
+                )}
+                <WorkspaceRow
+                  icon={PackageCheck}
+                  title="Orders"
+                  desc="Delivery, payments & receipts"
+                  onClick={() => navigate('/orders')}
+                />
+                <WorkspaceRow
+                  icon={Scale}
+                  title="Disputes"
+                  desc="Open & discuss order issues"
+                  onClick={() => navigate('/disputes')}
+                />
+                {company?.type !== 'SUPPLIER' && (
+                  <WorkspaceRow
+                    icon={BarChart3}
+                    title="Reports"
+                    desc="Speed, savings & spend analytics"
+                    onClick={() => navigate('/reports')}
+                  />
+                )}
+                {platformUser.role === 'PLATFORM_ADMIN' && (
+                  <WorkspaceRow
+                    icon={ShieldCheck}
+                    title="Admin Home"
+                    desc="Cancellations, disputes & platform KPIs"
+                    onClick={() => navigate('/admin')}
+                  />
+                )}
                 <WorkspaceRow
                   icon={Users}
                   title="Team Members"

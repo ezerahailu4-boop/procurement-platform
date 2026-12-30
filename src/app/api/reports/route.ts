@@ -176,8 +176,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // 6. Spend by category & supplier
     const spendByCategory = new Map<string, number>()
     const spendBySupplier = new Map<string, number>()
+    const seenSuppliers = new Map<string, string>()
 
     for (const r of rfqs) {
+      for (const q of r.quotations) seenSuppliers.set(q.supplier.id, q.supplier.name)
+      for (const ord of r.orders) seenSuppliers.set(ord.supplier.id, ord.supplier.name)
       const roundRecipients = r.recipients.filter((rec) => rec.round === r.round)
       const roundQuotes = r.quotations.filter((q) => q.round === r.round)
       invitedTotal += roundRecipients.length
@@ -291,6 +294,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         byCategory: Array.from(spendByCategory.entries()).map(([name, total]) => ({ name, total })),
         bySupplier: Array.from(spendBySupplier.entries()).map(([name, total]) => ({ name, total })),
       },
+      suppliers: Array.from(seenSuppliers.entries())
+        .map(([id, name]) => ({ id, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
     }
 
     if (format === 'csv') {
