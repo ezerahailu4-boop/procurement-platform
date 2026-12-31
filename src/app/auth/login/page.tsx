@@ -13,6 +13,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useToast } from '@/components/ui/toaster'
 import { TafLogo } from '@/components/ui/taf-logo'
 import { PinOtpInput } from '@/components/ui/pin-otp-input'
+import { RotatingHeadline } from '@/components/ui/rotating-headline'
 import {
   CheckCircle2,
   ArrowRight,
@@ -248,28 +249,63 @@ export default function LoginPage() {
       {/* Left Brand Panel */}
       <div className="hidden lg:flex flex-col justify-between relative overflow-hidden bg-brand-panel p-12 text-white">
         <div className="taf-stripe absolute top-0 left-0 right-0 h-[3px]" aria-hidden />
+        {/* Subtle ambient glow & hairline grid to frame the headline */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 -left-24 h-80 w-80 rounded-full bg-orange-500/18 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -bottom-28 right-0 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] bg-[size:44px_44px] [mask-image:radial-gradient(ellipse_at_30%_45%,black_25%,transparent_78%)]"
+        />
 
         <Link href="/" className="relative no-underline hover:no-underline w-fit">
           <TafLogo size={42} showWordmark subtitle="B2B Trade Platform" inverse />
         </Link>
 
-        <div className="relative max-w-md space-y-6 taf-enter">
-          <h1 className="text-4xl font-extrabold tracking-tight leading-tight text-balance">
-            Welcome back to your procurement desk.
+        <div className="relative max-w-lg space-y-6">
+          <div className="taf-enter inline-flex items-center gap-2.5 text-xs font-semibold uppercase tracking-[0.16em] text-orange-300">
+            <span className="h-[2px] w-6 rounded-full bg-orange-400" aria-hidden />
+            Verified B2B Procurement
+          </div>
+
+          <h1 className="font-display text-4xl xl:text-[42px] font-extrabold tracking-[-0.03em] leading-[1.12]">
+            <span className="taf-mask-line">
+              <span style={{ animationDelay: '60ms' }}>Welcome back to</span>
+            </span>
+            <span className="taf-mask-line mt-1">
+              <span style={{ animationDelay: '180ms' }}>
+                <RotatingHeadline
+                  phrases={[
+                    'your procurement desk.',
+                    'sealed RFQ bidding.',
+                    'fair quote comparisons.',
+                    'live order tracking.',
+                  ]}
+                  intervalMs={3400}
+                />
+              </span>
+            </span>
           </h1>
-          <p className="text-stone-300 leading-relaxed text-balance">
-            Manage verified company profiles, approve team members, and stay synced with Telegram alerts.
+
+          <p className="taf-enter taf-delay-2 max-w-md text-base text-stone-300 leading-relaxed text-balance">
+            Run PIN-signed RFQs, compare sealed quotes, track orders, and stay synced with Telegram alerts.
           </p>
-          <div className="space-y-3 text-sm text-stone-200">
-            <div className="flex items-center gap-2.5">
+
+          <div className="space-y-3 pt-1 text-sm text-stone-200">
+            <div className="taf-enter taf-delay-2 flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-              <span>Multi-tenant security &amp; audit trail</span>
+              <span>Sealed quotes &amp; 60-day immutable audit trail</span>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="taf-enter taf-delay-3 flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
               <span>Role-based signing permissions with 6-digit PINs</span>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="taf-enter taf-delay-4 flex items-center gap-2.5">
               <Send className="h-4 w-4 text-orange-400 shrink-0" />
               <span>Connected directly to @tafprocurementbot</span>
             </div>
