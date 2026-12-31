@@ -105,7 +105,7 @@ export async function GET(): Promise<NextResponse> {
 
     return NextResponse.json({
       sealedNotice:
-        'Quotations are strictly sealed until each RFQ deadline passes. Full comparison arrives in Stage 3.',
+        'Quotations are strictly sealed until each RFQ deadline passes. Open any closed RFQ to compare submitted quotations and award the winner.',
       postDeadlineSummary: rfqs.map((r) => ({
         rfqId: r.id,
         number: r.number,

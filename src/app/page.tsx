@@ -92,8 +92,9 @@ export default function HomePage() {
                 </h1>
 
                 <p className="taf-enter taf-delay-2 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl text-balance">
-                  Onboard verified buyers and suppliers with trade licence checks, role-based
-                  PIN approvals, and instant updates on web or Telegram.
+                  End-to-end B2B procurement: trade licence verification, PIN-signed RFQs,
+                  sealed quotations, side-by-side comparison, order tracking, disputes, and
+                  verified savings reports — on web or Telegram.
                 </p>
 
                 <div className="taf-enter taf-delay-3 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
@@ -294,9 +295,9 @@ export default function HomePage() {
                   Structure your procurement team with clear signing hierarchies and full accountability.
                 </p>
                 <ul className="mt-5 space-y-2.5 text-sm">
-                  <CheckItem text="Invite purchasers, signers, and selectors by email" />
-                  <CheckItem text="Configure signing rules and 6-digit approval PINs" />
-                  <CheckItem text="Audit every login and decision with IP & channel logs" />
+                  <CheckItem text="Create & PIN-sign RFQs with automatic supplier invitations" />
+                  <CheckItem text="Compare sealed quotes fairly after deadline and award winners" />
+                  <CheckItem text="Track orders, payment refs, disputes & baseline savings reports" />
                 </ul>
               </SpotlightCard>
             </Reveal>
@@ -316,9 +317,9 @@ export default function HomePage() {
                   Present your business as a verified vendor ready for enterprise procurement orders.
                 </p>
                 <ul className="mt-5 space-y-2.5 text-sm">
-                  <CheckItem text="Showcase product categories, logo & proforma prefix" />
-                  <CheckItem text="Set delivery fees, free-delivery thresholds & payment terms" />
-                  <CheckItem text="Receive instant approval updates directly on Telegram" />
+                  <CheckItem text="Publish product catalogs with tiered pricing & local origin tags" />
+                  <CheckItem text="Submit sealed, PIN-signed proforma PDFs with custom prefixes" />
+                  <CheckItem text="Respond to awards, update deliveries, confirm payments & earn reviews" />
                 </ul>
               </SpotlightCard>
             </Reveal>
@@ -328,22 +329,22 @@ export default function HomePage() {
             <Reveal delay={0}>
               <FeatureCard
                 icon={FileCheck2}
-                title="Trade Licence Verification"
-                desc="Every company passes admin review with TIN checks and expiry tracking."
+                title="Sealed RFQs & Fair Awards"
+                desc="Quotes stay locked until deadline, then rank by comparable delivered total with PDF proformas."
               />
             </Reveal>
             <Reveal delay={90}>
               <FeatureCard
                 icon={Lock}
-                title="Enterprise Security"
-                desc="Bcrypt password & PIN hashing, lockout protection, signed cookies, and audit logs."
+                title="Security & 2FA Controls"
+                desc="Bcrypt password & PIN hashing, admin 2FA OTP, licence checks, and immutable flagged audit logs."
               />
             </Reveal>
             <Reveal delay={180}>
               <FeatureCard
                 icon={Building2}
-                title="Multi-Tenant Isolation"
-                desc="Strict company-level data boundaries with dedicated platform admin controls."
+                title="Orders, Disputes & Reports"
+                desc="Pay-before and pay-after order flows, threaded disputes, supplier ratings, and CSV savings exports."
               />
             </Reveal>
           </div>
@@ -354,14 +355,14 @@ export default function HomePage() {
           <div className="container mx-auto max-w-6xl px-4 py-18 sm:py-20">
             <Reveal className="max-w-2xl mb-12">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary mb-2">
-                Onboarding
+                Full Lifecycle
               </p>
               <TextReveal
                 as="h2"
                 by="word"
                 stagger={45}
                 duration={620}
-                text="Up and running in three steps."
+                text="From verified RFQ to closed order."
                 className="text-3xl sm:text-4xl font-bold tracking-tight"
               />
             </Reveal>
@@ -370,22 +371,22 @@ export default function HomePage() {
               <Reveal delay={0}>
                 <StepColumn
                   step="01"
-                  title="Register your company"
-                  desc="Submit your TIN, contact details, and trade licence in under two minutes."
+                  title="Verify & Invite"
+                  desc="Companies pass TIN and licence checks, configure roles and 6-digit PINs, and auto-enroll by category."
                 />
               </Reveal>
               <Reveal delay={100}>
                 <StepColumn
                   step="02"
-                  title="Get verified"
-                  desc="Platform admins review your application and activate your company workspace."
+                  title="Quote & Award"
+                  desc="Suppliers submit sealed proformas before deadline. Buyers compare totals side-by-side and award with PIN."
                 />
               </Reveal>
               <Reveal delay={200}>
                 <StepColumn
                   step="03"
-                  title="Invite team & link Telegram"
-                  desc="Assign roles, approval permissions, and connect Telegram for mobile updates."
+                  title="Deliver & Measure"
+                  desc="Track payments, deliveries, goods received, disputes, ratings, and baseline savings in live reports."
                 />
               </Reveal>
             </div>
@@ -414,8 +415,8 @@ export default function HomePage() {
                     />
                   </h2>
                   <p className="mt-3 text-stone-300 leading-relaxed text-balance">
-                    Sign in with email or a one-time code, check team stats, browse audit logs, and
-                    manage your company without opening a desktop browser.
+                    Track open RFQs, awards waiting, orders, disputes, reports, and admin checks
+                    directly inside Telegram with one-time login codes and instant alerts.
                   </p>
                 </div>
 

@@ -63,7 +63,7 @@ function wrapEmailLayout(title: string, bodyHtml: string): string {
                 </td>
               </tr>
               <tr>
-                <td style="padding:14px 28px;background:#faf8f4;border-top:1px solid #eee8de;font-size:11px;color:#7a6f66;">
+                <td style="padding:14px 28px;background:#faf8f4;border-top:1px solid #eee8de;font-size:12px;color:#7a6f66;">
                   TAF Verified B2B Procurement Platform — Automated security notice.
                 </td>
               </tr>
