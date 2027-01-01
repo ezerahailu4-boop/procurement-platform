@@ -11,7 +11,7 @@ import {
   type DeliveryType,
   type VatType,
 } from '@/lib/stage2-rules'
-import { getPlatformVatRate, nextQuotationNumber, snapshotStoredImage, closeOverdueRfqs } from '@/lib/stage2-storage'
+import { getPlatformVatRate, nextQuotationNumber, snapshotStoredImage } from '@/lib/stage2-storage'
 import { notifyCompanyAdmins } from '@/lib/notifications'
 
 const MAX_PIN_ATTEMPTS = 5
@@ -165,7 +165,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       }
 
       if (isDeadlinePassed(rfq.deadline)) {
-        await closeOverdueRfqs(rfq.id).catch(() => {})
         return NextResponse.json(
           { error: 'The RFQ deadline has passed. Late submissions, edits, and withdrawals are refused.' },
           { status: 400 }

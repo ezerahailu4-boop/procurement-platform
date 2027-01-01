@@ -94,6 +94,7 @@ export async function expireOverdueAwards(rfqId?: string): Promise<number> {
       createdBy: true,
       selectedQuotationId: true,
     },
+    orderBy: { awardExpiresAt: 'asc' },
     take: 50,
   })
 
@@ -102,7 +103,12 @@ export async function expireOverdueAwards(rfqId?: string): Promise<number> {
     const quoteId = rfq.selectedQuotationId
     const res = await prisma.$transaction(async (tx) => {
       const cas = await tx.rfq.updateMany({
-        where: { id: rfq.id, status: 'AWAITING_SUPPLIER' },
+        where: {
+          id: rfq.id,
+          status: 'AWAITING_SUPPLIER',
+          awardExpiresAt: { lte: now },
+          selectedQuotationId: quoteId,
+        },
         data: {
           status: 'EVALUATING',
           selectedQuotationId: null,
@@ -169,6 +175,13 @@ export async function runStage3Reminders() {
   })
   for (const rfq of awaiting) {
     if (!rfq.selectedQuotationId) continue
+    // Claim reminder flag atomically before sending to prevent duplicates across overlapping cron runs
+    const claimed = await prisma.rfq.updateMany({
+      where: { id: rfq.id, status: 'AWAITING_SUPPLIER', remindedAward24h: false },
+      data: { remindedAward24h: true },
+    })
+    if (claimed.count === 0) continue
+
     const q = await prisma.quotation.findUnique({
       where: { id: rfq.selectedQuotationId },
       select: { supplierId: true, number: true },
@@ -182,7 +195,6 @@ export async function runStage3Reminders() {
       }).catch(() => {})
       awardReminders++
     }
-    await prisma.rfq.update({ where: { id: rfq.id }, data: { remindedAward24h: true } })
   }
 
   // 2. Winner not selected 48h after deadline
@@ -195,6 +207,12 @@ export async function runStage3Reminders() {
     select: { id: true, number: true, title: true, companyId: true, createdBy: true },
   })
   for (const rfq of unselected) {
+    const claimed = await prisma.rfq.updateMany({
+      where: { id: rfq.id, status: 'EVALUATING', remindedSelect48h: false },
+      data: { remindedSelect48h: true },
+    })
+    if (claimed.count === 0) continue
+
     await notifyCompanyUsers({
       companyId: rfq.companyId,
       roles: ['SELECTOR'],
@@ -203,7 +221,6 @@ export async function runStage3Reminders() {
       title: 'Reminder: Winner Not Selected',
       message: `${rfq.number} (${rfq.title}) closed over 48 hours ago and still needs a winner selected.`,
     }).catch(() => {})
-    await prisma.rfq.update({ where: { id: rfq.id }, data: { remindedSelect48h: true } })
     selectReminders++
   }
 
@@ -219,13 +236,24 @@ export async function runStage3Reminders() {
     select: { id: true, number: true, supplierId: true },
   })
   for (const ord of stalePayments) {
+    const claimed = await prisma.order.updateMany({
+      where: {
+        id: ord.id,
+        status: 'OPEN',
+        paymentTerm: 'BEFORE_DELIVERY',
+        paymentStatus: 'SUBMITTED',
+        remindedPayment24h: false,
+      },
+      data: { remindedPayment24h: true },
+    })
+    if (claimed.count === 0) continue
+
     await notifyCompanyAdmins({
       companyId: ord.supplierId,
       type: 'SYSTEM',
       title: 'Reminder: Confirm Payment Reference',
       message: `Order ${ord.number} has a payment reference waiting for your confirmation for over 24 hours.`,
     }).catch(() => {})
-    await prisma.order.update({ where: { id: ord.id }, data: { remindedPayment24h: true } })
     paymentReminders++
   }
 

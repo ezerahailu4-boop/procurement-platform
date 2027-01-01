@@ -31,6 +31,7 @@ interface AwardItem {
   leadTimeDays: number
   paymentTerm: string
   declineReason: string | null
+  awardExpired?: boolean
   rfq: {
     id: string
     number: string
@@ -142,8 +143,11 @@ export default function AwardsPage() {
                 <CardDescription>
                   Buyer: {a.rfq.company.name} ({a.rfq.company.city}) • {formatLabel(a.paymentTerm)} • {a.leadTimeDays}d lead
                   {a.rfq.awardExpiresAt && a.status === 'SELECTED' && (
-                    <span className="ml-2 inline-flex items-center gap-1 text-warning font-semibold">
-                      <Clock className="h-3.5 w-3.5" /> Respond by {formatAddisDateTime(a.rfq.awardExpiresAt)} EAT
+                    <span className={`ml-2 inline-flex items-center gap-1 font-semibold ${a.awardExpired ? 'text-destructive' : 'text-warning'}`}>
+                      <Clock className="h-3.5 w-3.5" />
+                      {a.awardExpired
+                        ? `Expired ${formatAddisDateTime(a.rfq.awardExpiresAt)} EAT`
+                        : `Respond by ${formatAddisDateTime(a.rfq.awardExpiresAt)} EAT`}
                     </span>
                   )}
                 </CardDescription>
@@ -160,7 +164,7 @@ export default function AwardsPage() {
                       </Button>
                     </Link>
                   )}
-                  {a.status === 'SELECTED' && (
+                  {a.status === 'SELECTED' && !a.awardExpired && (
                     <>
                       <Button
                         variant="outline"
@@ -185,6 +189,11 @@ export default function AwardsPage() {
                         Accept &amp; Create Order
                       </Button>
                     </>
+                  )}
+                  {a.status === 'SELECTED' && a.awardExpired && (
+                    <span className="rounded-full border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs font-semibold text-destructive">
+                      Response window expired
+                    </span>
                   )}
                 </div>
               </CardContent>

@@ -3,9 +3,8 @@ import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { isDeadlinePassed } from '@/lib/stage2-rules'
-import { closeOverdueRfqs } from '@/lib/stage2-storage'
 import { computeComparableTotal, hasPermission } from '@/lib/stage3-rules'
-import { expireOverdueAwards, getSupplierMetricsMap } from '@/lib/stage3-storage'
+import { getSupplierMetricsMap } from '@/lib/stage3-storage'
 import { linkBaselineSchema } from '@/lib/stage3-validations'
 
 // GET /api/rfqs/[id]/compare — post-deadline quote comparison table
@@ -19,8 +18,6 @@ export async function GET(
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
 
     const { id } = await context.params
-    await closeOverdueRfqs(id).catch(() => {})
-    await expireOverdueAwards(id).catch(() => {})
 
     const rfq = await prisma.rfq.findUnique({
       where: { id },

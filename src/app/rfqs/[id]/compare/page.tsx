@@ -454,6 +454,13 @@ function CompareRfqInner() {
         </CardHeader>
       </Card>
 
+      {data.rfq.status === 'OPEN' && (
+        <div className="rounded-xl border border-info/35 bg-info/10 p-3.5 flex items-start gap-2.5 text-xs text-foreground">
+          <Clock className="h-4 w-4 text-info shrink-0 mt-0.5" />
+          <span>The deadline has passed. Quotations are unsealed below; award selection will unlock automatically once the scheduled status update completes.</span>
+        </div>
+      )}
+
       {data.fewerThanThreeWarning && (
         <div className="rounded-xl border border-warning/35 bg-warning/10 p-3.5 flex items-start gap-2.5 text-xs text-foreground">
           <AlertTriangle className="h-4 w-4 text-warning shrink-0 mt-0.5" />

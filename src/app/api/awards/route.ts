@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { getSessionUser, isPlatformAdmin } from '@/lib/auth'
 import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { awardResponseSchema } from '@/lib/stage3-validations'
-import { expireOverdueAwards, nextOrderNumber } from '@/lib/stage3-storage'
+import { nextOrderNumber } from '@/lib/stage3-storage'
 import { notifyCompanyAdmins, notifyCompanyUsers } from '@/lib/notifications'
 
 // GET /api/awards — list awards waiting (or responded) for the logged-in supplier
@@ -12,8 +12,6 @@ export async function GET(): Promise<NextResponse> {
   try {
     const user = await getSessionUser()
     if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-
-    await expireOverdueAwards().catch(() => {})
 
     const company = await prisma.company.findUnique({
       where: { id: user.companyId },
@@ -49,6 +47,7 @@ export async function GET(): Promise<NextResponse> {
       take: 100,
     })
 
+    const now = new Date()
     return NextResponse.json(
       awards.map((a) => ({
         id: a.id,
@@ -66,6 +65,11 @@ export async function GET(): Promise<NextResponse> {
         awardedAt: a.awardedAt?.toISOString() || null,
         respondedAt: a.respondedAt?.toISOString() || null,
         declineReason: a.declineReason,
+        awardExpired: Boolean(
+          a.status === 'SELECTED' &&
+            a.rfq.awardExpiresAt &&
+            a.rfq.awardExpiresAt.getTime() <= now.getTime()
+        ),
         rfq: {
           ...a.rfq,
           awardExpiresAt: a.rfq.awardExpiresAt?.toISOString() || null,
@@ -114,18 +118,16 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         return NextResponse.json({ error: 'Award not found' }, { status: 404 })
       }
 
-      await expireOverdueAwards(quote.rfqId).catch(() => {})
-
-      // Re-fetch after potential timeout expiration
-      const fresh = await prisma.quotation.findUnique({
-        where: { id: quotationId },
-        include: { rfq: true },
-      })
-      if (!fresh || fresh.status !== 'SELECTED' || fresh.rfq.status !== 'AWAITING_SUPPLIER' || fresh.rfq.selectedQuotationId !== fresh.id) {
+      // Enforce expiry directly from current timestamp even before the next cron run
+      const now = new Date()
+      if (quote.status !== 'SELECTED' || quote.rfq.status !== 'AWAITING_SUPPLIER' || quote.rfq.selectedQuotationId !== quote.id) {
         return NextResponse.json({ error: 'This award was withdrawn' }, { status: 409 })
       }
+      if (quote.rfq.awardExpiresAt && quote.rfq.awardExpiresAt.getTime() <= now.getTime()) {
+        return NextResponse.json({ error: 'This award has expired' }, { status: 409 })
+      }
 
-      const now = new Date()
+      const fresh = quote
 
       if (data.decision === 'DECLINE') {
         await prisma.$transaction(async (tx) => {
@@ -195,7 +197,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       const createdOrder = await prisma.$transaction(async (tx) => {
         const cas = await tx.rfq.updateMany({
-          where: { id: fresh.rfqId, status: 'AWAITING_SUPPLIER', selectedQuotationId: fresh.id },
+          where: {
+            id: fresh.rfqId,
+            status: 'AWAITING_SUPPLIER',
+            selectedQuotationId: fresh.id,
+            OR: [{ awardExpiresAt: null }, { awardExpiresAt: { gt: now } }],
+          },
           data: { status: 'AWARDED' },
         })
         if (cas.count === 0) return null

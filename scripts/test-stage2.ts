@@ -280,13 +280,22 @@ test('Notification routing, RBAC, RFQ copy & PDF logo rules enforced', () => {
 
   const stage2Storage = readFileSync(resolve(root, 'src/lib/stage2-storage.ts'), 'utf8')
   const nextConfig = readFileSync(resolve(root, 'next.config.ts'), 'utf8')
+  const vercelJson = readFileSync(resolve(root, 'vercel.json'), 'utf8')
+  const ghCron = readFileSync(resolve(root, '.github/workflows/stage2-deadlines.yml'), 'utf8')
   assert.match(stage2Storage, /export async function closeOverdueRfqs/)
+  assert.match(stage2Storage, /deadline:\s*\{\s*lte:\s*now\s*\}/)
   assert.match(stage2Storage, /roles:\s*\['SELECTOR',\s*'SIGNER'\]/)
   assert.match(stage2Storage, /userIds:\s*\[rfq\.createdBy\]/)
   assert.match(cronRoute, /closeOverdueRfqs\(\)/)
-  assert.match(rfqCreate, /closeOverdueRfqs\(\)/)
-  assert.match(rfqUpdate, /closeOverdueRfqs\(id\)/)
-  assert.match(quotesRoute, /closeOverdueRfqs\(rfq\.id\)/)
+  assert.match(cronRoute, /reminded24hSigners:\s*false/)
+  // Keep vercel.json Hobby-compatible (daily backup) while GitHub Actions runs every 5 minutes
+  assert.match(vercelJson, /0 6 \* \* \*/)
+  assert.match(ghCron, /\*\/5 \* \* \* \*/)
+  assert.match(ghCron, /\/api\/cron\/stage2-deadlines/)
+  // Deadline closing must run in the scheduled cron job, never lazily on API reads/writes
+  assert.doesNotMatch(rfqCreate, /closeOverdueRfqs/)
+  assert.doesNotMatch(rfqUpdate, /closeOverdueRfqs/)
+  assert.doesNotMatch(quotesRoute, /closeOverdueRfqs/)
   assert.match(nextConfig, /outputFileTracingIncludes/)
 
   // Rules 1-8 hardening checks

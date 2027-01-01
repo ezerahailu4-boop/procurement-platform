@@ -6,7 +6,6 @@ import { logActivity, getClientIP, withAuth } from '@/lib/security'
 import { findEligibleSuppliers } from '@/lib/stage2-storage'
 import { computeComparableTotal, hasPermission } from '@/lib/stage3-rules'
 import { awardNewRoundSchema, awardSelectSchema } from '@/lib/stage3-validations'
-import { expireOverdueAwards } from '@/lib/stage3-storage'
 import { notifyCompanyAdmins } from '@/lib/notifications'
 
 const MAX_PIN_ATTEMPTS = 5
@@ -24,8 +23,6 @@ export async function POST(
       const body = await req.json()
       const data = awardSelectSchema.parse(body)
       const ipAddress = getClientIP(req)
-
-      await expireOverdueAwards(id).catch(() => {})
 
       const user = await prisma.user.findUnique({
         where: { id: sessionUser.id },
@@ -60,6 +57,16 @@ export async function POST(
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
       if (rfq.status === 'AWAITING_SUPPLIER' || rfq.status === 'AWARDED') {
+        if (
+          rfq.status === 'AWAITING_SUPPLIER' &&
+          rfq.awardExpiresAt &&
+          rfq.awardExpiresAt.getTime() <= Date.now()
+        ) {
+          return NextResponse.json(
+            { error: 'The previous award has expired and is awaiting reset. Please try again in a moment.' },
+            { status: 409 }
+          )
+        }
         return NextResponse.json({ error: 'A winner is already selected' }, { status: 409 })
       }
       if (rfq.status !== 'EVALUATING') {

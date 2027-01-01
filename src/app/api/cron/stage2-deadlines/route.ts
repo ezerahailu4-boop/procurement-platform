@@ -36,7 +36,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   let remindedSuppliers = 0
   let licenceWarnings = 0
 
-  // 1. Transition overdue OPEN RFQs (uses atomic helper shared with live API routes)
+  // 1. Transition overdue OPEN RFQs (authoritative background closer)
   const transitioned = await closeOverdueRfqs()
 
   // 2. 24-hour reminder for unsigned RFQs
@@ -49,6 +49,17 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   })
 
   for (const rfq of unsignedSoon) {
+    // Claim reminder flag atomically before sending so overlapping cron runs never duplicate
+    const claimed = await prisma.rfq.updateMany({
+      where: {
+        id: rfq.id,
+        status: 'WAITING_SIGNATURE',
+        reminded24hSigners: false,
+      },
+      data: { reminded24hSigners: true },
+    })
+    if (claimed.count === 0) continue
+
     await notifyCompanyRole({
       companyId: rfq.companyId,
       role: 'SIGNER',
@@ -56,7 +67,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       title: 'Reminder: Unsigned RFQ',
       message: `${rfq.number} (${rfq.title}) deadline is within 24 hours and still needs your signature.`,
     })
-    await prisma.rfq.update({ where: { id: rfq.id }, data: { reminded24hSigners: true } })
     remindedSigners++
   }
 
@@ -72,6 +82,12 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   for (const rfq of openSoon) {
     for (const rec of rfq.recipients) {
       if (rec.round !== rfq.round) continue
+      const claimed = await prisma.rfqRecipient.updateMany({
+        where: { id: rec.id, reminded24h: false },
+        data: { reminded24h: true },
+      })
+      if (claimed.count === 0) continue
+
       const existing = await prisma.quotation.findUnique({
         where: {
           rfqId_supplierId_round: {
@@ -91,7 +107,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         })
         remindedSuppliers++
       }
-      await prisma.rfqRecipient.update({ where: { id: rec.id }, data: { reminded24h: true } })
     }
   }
 

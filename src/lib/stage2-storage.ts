@@ -221,10 +221,10 @@ export async function enrollSupplierInOpenRfqs(
 }
 
 /**
- * Exact-time lazy RFQ closer: immediately transitions any OPEN RFQ whose deadline
- * has passed to EVALUATING (has submitted quotes) or NO_QUOTES, and notifies
- * Purchaser (createdBy), Selectors, and Signers — atomically guarded so concurrent
- * requests never send duplicate notifications.
+ * Background RFQ closer (run by scheduled cron): transitions any OPEN RFQ whose
+ * deadline has passed to EVALUATING (has submitted quotes) or NO_QUOTES, and
+ * notifies Purchaser (createdBy), Selectors, and Signers — atomically guarded
+ * so concurrent cron runs never send duplicate notifications.
  */
 export async function closeOverdueRfqs(rfqId?: string): Promise<number> {
   const now = new Date()
@@ -242,6 +242,7 @@ export async function closeOverdueRfqs(rfqId?: string): Promise<number> {
       createdBy: true,
       round: true,
     },
+    orderBy: { deadline: 'asc' },
     take: 50,
   })
 
@@ -251,9 +252,10 @@ export async function closeOverdueRfqs(rfqId?: string): Promise<number> {
       where: { rfqId: rfq.id, round: rfq.round, status: 'SUBMITTED' },
     })
     const nextStatus = count > 0 ? 'EVALUATING' : 'NO_QUOTES'
-    // Atomic compare-and-swap on status === 'OPEN' prevents duplicate notifications
+    // Atomic compare-and-swap on status === 'OPEN' and deadline <= now prevents duplicate
+    // notifications and avoids closing an RFQ whose deadline was just extended.
     const res = await prisma.rfq.updateMany({
-      where: { id: rfq.id, status: 'OPEN' },
+      where: { id: rfq.id, status: 'OPEN', deadline: { lte: now } },
       data: { status: nextStatus },
     })
     if (res.count === 0) continue
